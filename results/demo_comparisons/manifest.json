@@ -1,0 +1,305 @@
+{
+  "benchmark_name": "demo_comparisons",
+  "executed_utc": "2026-12-15T07:47:34.404491+00:00",
+  "environment": {
+    "python_version": "3.10.12",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "numpy_version": "1.26.4",
+    "matplotlib_version": "3.5.1"
+  },
+  "save_plot_data": false,
+  "generated_files": [
+    "config.json",
+    "manifest.json",
+    "README.md",
+    "flow_equations/README.md",
+    "flow_equations/raw_constants.csv",
+    "flow_equations/MKU_O4_full_equations.txt",
+    "flow_equations/MKU_O4_omax_qp1_equations.txt",
+    "flow_equations/Reduced_qp1_O4_equations.txt",
+    "flow_equations/Wegner_Degree4_equations.txt"
+  ],
+  "couplings_attempted": [
+    0.0,
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7,
+    0.75,
+    0.8,
+    0.85,
+    0.9,
+    0.95,
+    1.0,
+    1.05,
+    1.1,
+    1.15,
+    1.2,
+    1.25,
+    1.3,
+    1.35,
+    1.4,
+    1.45,
+    1.5
+  ],
+  "ed_summary": {
+    "cutoffs_tested": [
+      20,
+      40,
+      60,
+      80,
+      100
+    ],
+    "max_cutoff": 100,
+    "tol": 1e-10,
+    "converged_count": 31,
+    "unconverged_count": 0,
+    "unconverged_couplings": [],
+    "selected_N_basis_counts": {
+      "40": 2,
+      "60": 7,
+      "80": 20,
+      "100": 2
+    }
+  },
+  "runs": {
+    "MKU_O4_full": {
+      "run_id": "MKU_O4_full",
+      "display_label": "MKU O4 (full)",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "generator": "MKU",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "variant": "full",
+      "order": 4,
+      "equation_degree": 2,
+      "num_operators": 15,
+      "num_raw_constants": 178,
+      "num_combined_terms": 111,
+      "status_counts": {
+        "converged": 27,
+        "diverged": 4
+      },
+      "last_converged_g": 1.3,
+      "first_unsuccessful_g": 1.35,
+      "decoupled_max_level": null,
+      "equations_file": "flow_equations/MKU_O4_full_equations.txt",
+      "rod_trajectories": {
+        "0.1": "converged",
+        "0.25": "converged",
+        "0.5": "converged",
+        "0.8": "converged",
+        "1": "converged",
+        "1.2": "converged",
+        "1.5": "diverged"
+      }
+    },
+    "MKU_O4_omax_qp1": {
+      "run_id": "MKU_O4_omax_qp1",
+      "display_label": "MKU O4 (Omax qp1)",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "generator": "MKU",
+      "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+      "variant": "omax_qp1",
+      "order": 4,
+      "equation_degree": 2,
+      "num_operators": 9,
+      "num_raw_constants": 50,
+      "num_combined_terms": 38,
+      "status_counts": {
+        "converged": 7,
+        "diverged": 24
+      },
+      "last_converged_g": 0.3,
+      "first_unsuccessful_g": 0.35,
+      "decoupled_max_level": null,
+      "equations_file": "flow_equations/MKU_O4_omax_qp1_equations.txt",
+      "rod_trajectories": {
+        "0.1": "converged",
+        "0.2": "converged",
+        "0.3": "converged",
+        "0.35": "diverged",
+        "0.4": "diverged",
+        "0.5": "diverged"
+      },
+      "omax": {
+        "enabled": true,
+        "max_order": 4,
+        "target_qp": 1,
+        "iterations": 4,
+        "omax_values": [
+          4,
+          4,
+          2,
+          3,
+          3,
+          3,
+          2,
+          2,
+          3,
+          2,
+          2,
+          1,
+          0,
+          0,
+          0
+        ],
+        "target_old_indices": [
+          0,
+          1
+        ],
+        "retained_old_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "removed_old_indices": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "retained_combined_terms": 38,
+        "full_combined_terms": 111
+      }
+    },
+    "Reduced_qp1_O4": {
+      "run_id": "Reduced_qp1_O4",
+      "display_label": "Reduced(qp=1) O4",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "generator": "Reduced(qp=1)",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "variant": "full",
+      "order": 4,
+      "equation_degree": 2,
+      "num_operators": 20,
+      "num_raw_constants": 190,
+      "num_combined_terms": 140,
+      "status_counts": {
+        "converged": 31
+      },
+      "last_converged_g": 1.5,
+      "first_unsuccessful_g": null,
+      "decoupled_max_level": 1,
+      "equations_file": "flow_equations/Reduced_qp1_O4_equations.txt",
+      "rod_trajectories": {
+        "0.1": "converged",
+        "0.25": "converged",
+        "0.5": "converged",
+        "0.8": "converged",
+        "1": "converged",
+        "1.2": "converged",
+        "1.5": "converged"
+      }
+    },
+    "Wegner_Degree4": {
+      "run_id": "Wegner_Degree4",
+      "display_label": "Wegner Degree(4)",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "generator": "Wegner(truncated_eta)",
+      "truncation": "Degree(max_degree=4)",
+      "variant": "full",
+      "order": null,
+      "equation_degree": 3,
+      "num_operators": 6,
+      "num_raw_constants": 59,
+      "num_combined_terms": 40,
+      "status_counts": {
+        "converged": 31
+      },
+      "last_converged_g": 1.5,
+      "first_unsuccessful_g": null,
+      "decoupled_max_level": null,
+      "equations_file": "flow_equations/Wegner_Degree4_equations.txt",
+      "rod_trajectories": {
+        "0.1": "converged",
+        "0.25": "converged",
+        "0.5": "converged",
+        "0.8": "converged",
+        "1": "converged",
+        "1.5": "converged"
+      }
+    }
+  },
+  "raw_constant_reconstruction_validation": {
+    "MKU_O4_full": {
+      "generator": "MKU",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "equation_degree": 2,
+      "raw_rows_read": 178,
+      "reconstructed_combined_terms": 111,
+      "expected_combined_terms": 111,
+      "exact_rational_match": true
+    },
+    "MKU_O4_omax_qp1": {
+      "generator": "MKU",
+      "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+      "equation_degree": 2,
+      "raw_rows_read": 50,
+      "reconstructed_combined_terms": 38,
+      "expected_combined_terms": 38,
+      "exact_rational_match": true
+    },
+    "Reduced_qp1_O4": {
+      "generator": "Reduced(qp=1)",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "equation_degree": 2,
+      "raw_rows_read": 190,
+      "reconstructed_combined_terms": 140,
+      "expected_combined_terms": 140,
+      "exact_rational_match": true
+    },
+    "Wegner_Degree4": {
+      "generator": "Wegner(truncated_eta)",
+      "truncation": "Degree(max_degree=4)",
+      "equation_degree": 3,
+      "raw_rows_read": 59,
+      "reconstructed_combined_terms": 40,
+      "expected_combined_terms": 40,
+      "exact_rational_match": true
+    }
+  },
+  "figure_generation": {
+    "status": "completed",
+    "num_files": 16,
+    "figures": [
+      "figures/demo_comparisons/E0_MKU_O4_OMAX_comparison.png",
+      "figures/demo_comparisons/E0_MKU_O4_OMAX_comparison.pdf",
+      "figures/demo_comparisons/E1_MKU_O4_OMAX_comparison.png",
+      "figures/demo_comparisons/E1_MKU_O4_OMAX_comparison.pdf",
+      "figures/demo_comparisons/E0_compare_generator_and_omax_demo.png",
+      "figures/demo_comparisons/E0_compare_generator_and_omax_demo.pdf",
+      "figures/demo_comparisons/E1_compare_generator_and_omax_demo.png",
+      "figures/demo_comparisons/E1_compare_generator_and_omax_demo.pdf",
+      "figures/demo_comparisons/ROD_MKU_O4_full_vs_ell.png",
+      "figures/demo_comparisons/ROD_MKU_O4_full_vs_ell.pdf",
+      "figures/demo_comparisons/ROD_MKU_O4_omax_qp1_vs_ell.png",
+      "figures/demo_comparisons/ROD_MKU_O4_omax_qp1_vs_ell.pdf",
+      "figures/demo_comparisons/ROD_Reduced_qp1_O4_vs_ell.png",
+      "figures/demo_comparisons/ROD_Reduced_qp1_O4_vs_ell.pdf",
+      "figures/demo_comparisons/ROD_Wegner_Degree4_vs_ell.png",
+      "figures/demo_comparisons/ROD_Wegner_Degree4_vs_ell.pdf"
+    ]
+  }
+}

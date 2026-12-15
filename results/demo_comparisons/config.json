@@ -1,0 +1,163 @@
+{
+  "output_name": "demo_comparisons",
+  "model": {
+    "name": "QuarticOscillatorModel",
+    "hamiltonian": "H = p^2/2 + omega^2 x^2/2 + g x^4",
+    "omega": 1.0,
+    "g_min": 0.0,
+    "g_max": 1.5,
+    "g_step": 0.05,
+    "num_couplings": 31,
+    "energy_levels": [
+      0,
+      1
+    ]
+  },
+  "primary": {
+    "enabled": false,
+    "min_order": 4,
+    "max_order": 4,
+    "generator": {
+      "type": "MKU",
+      "params": {}
+    },
+    "truncation": {
+      "type": "perturbative_order",
+      "params": {}
+    },
+    "omax": {
+      "mode": "off"
+    }
+  },
+  "symmetry": "HermitianSymmetry",
+  "rod_convention": "rod_weighted",
+  "integrator": {
+    "type": "AdaptiveRKA",
+    "l_start": 0.0,
+    "l_max": 40.0,
+    "step_size": 0.001,
+    "energy_max_step_size": 0.1,
+    "rod_max_step_size": 0.05,
+    "rod_tol": 1e-08,
+    "div_limit": 100.0,
+    "rtol": 1e-10,
+    "atol": 1e-10,
+    "spectrum_residual_rod_tol": 1e-06
+  },
+  "ed": {
+    "cutoffs": [
+      20,
+      40,
+      60,
+      80,
+      100
+    ],
+    "max_cutoff": 100,
+    "matrix_dimension_convention": "P_N H P_N is an N x N matrix spanning |0>, ..., |N - 1>.",
+    "tol": 1e-10
+  },
+  "energy_inset": {
+    "enabled": false,
+    "g_min": 1.15,
+    "g_max": 1.5
+  },
+  "save_plot_data": false,
+  "resolved_runs": [
+    {
+      "run_id": "MKU_O4_full",
+      "display_label": "MKU O4 (full)",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "omax_pair_key": "MKU_O4_omax_cmp",
+      "generator": "MKU",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "order": 4,
+      "variant": "full",
+      "omax": {
+        "enabled": false
+      },
+      "rod_couplings": [
+        0.1,
+        0.25,
+        0.5,
+        0.8,
+        1.0,
+        1.2,
+        1.5
+      ],
+      "decoupled_max_level": null
+    },
+    {
+      "run_id": "MKU_O4_omax_qp1",
+      "display_label": "MKU O4 (Omax qp1)",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "omax_pair_key": "MKU_O4_omax_cmp",
+      "generator": "MKU",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "order": 4,
+      "variant": "omax_qp1",
+      "omax": {
+        "enabled": true,
+        "max_order": 4,
+        "target_qp": 1
+      },
+      "rod_couplings": [
+        0.1,
+        0.2,
+        0.3,
+        0.35,
+        0.4,
+        0.5
+      ],
+      "decoupled_max_level": null
+    },
+    {
+      "run_id": "Reduced_qp1_O4",
+      "display_label": "Reduced(qp=1) O4",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "omax_pair_key": null,
+      "generator": "Reduced(qp=1)",
+      "truncation": "PerturbativeOrder(max_order=4)",
+      "order": 4,
+      "variant": "full",
+      "omax": {
+        "enabled": false
+      },
+      "rod_couplings": [
+        0.1,
+        0.25,
+        0.5,
+        0.8,
+        1.0,
+        1.2,
+        1.5
+      ],
+      "decoupled_max_level": 1
+    },
+    {
+      "run_id": "Wegner_Degree4",
+      "display_label": "Wegner Degree(4)",
+      "source": "comparison_case",
+      "comparison_group": "generator_and_omax_demo",
+      "omax_pair_key": null,
+      "generator": "Wegner(truncated_eta)",
+      "truncation": "Degree(max_degree=4)",
+      "order": null,
+      "variant": "full",
+      "omax": {
+        "enabled": false
+      },
+      "rod_couplings": [
+        0.1,
+        0.25,
+        0.5,
+        0.8,
+        1.0,
+        1.5
+      ],
+      "decoupled_max_level": null
+    }
+  ]
+}

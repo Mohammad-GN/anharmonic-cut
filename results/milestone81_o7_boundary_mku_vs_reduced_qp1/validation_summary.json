@@ -1,0 +1,246 @@
+{
+  "schema_version": "1.0",
+  "output_name": "milestone81_o7_boundary_mku_vs_reduced_qp1",
+  "run_uid": "milestone81_o7_boundary_mku_vs_reduced_qp1_20261215T100839_f802fc30",
+  "created_utc": "2026-12-15T10:08:39.747181+00:00",
+  "config_fingerprint": "f802fc309754c50b1d97481ed4dfb62d0f71c4ff5a134d4982504f453af7901f",
+  "convergence_policy": "all_independent",
+  "error_definitions": {
+    "abs_error": "|E_n^CUT(g) - E_n^ED(g)|",
+    "rel_error_pct": "(|E_n^CUT(g) - E_n^ED(g)| / |E_n^ED(g)|) * 100%",
+    "method_specific_vs_common_domain": "Per-run statistics under 'runs' cover each method's own valid coupling domain and must not be used directly as an accuracy ranking when methods converge on different coupling domains. Fair cross-method accuracy comparisons are reported strictly on the shared valid coupling intersection under 'common_domain_comparisons'.",
+    "note": "CUT truncation error relative to ED is tracked separately from ED finite-basis cutoff uncertainty, ODE integration tolerance error, and final residual off-diagonality (ROD)."
+  },
+  "ed_reference": {
+    "omega": 1.0,
+    "cutoffs_tested": [
+      20,
+      40,
+      60,
+      80,
+      100,
+      120
+    ],
+    "max_cutoff": 120,
+    "tol": 1e-10,
+    "total_points": 42,
+    "converged_count": 42,
+    "unconverged_count": 0,
+    "unconverged_couplings": [],
+    "max_cutoff_uncertainty_by_level": {
+      "0": 1.4350742816304773e-11,
+      "1": 7.920775146885717e-11
+    },
+    "selected_N_basis_counts": {
+      "40": 1,
+      "60": 2,
+      "80": 32,
+      "100": 5,
+      "120": 2
+    }
+  },
+  "runs": {
+    "MKU_O7": {
+      "run_id": "MKU_O7",
+      "display_label": "MKU O7",
+      "generator": "MKU",
+      "generator_stability": "stable",
+      "truncation": "PerturbativeOrder(max_order=7)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "full",
+      "order": 7,
+      "omax": {
+        "enabled": false
+      },
+      "symbolic_stats": {
+        "num_operators": 24,
+        "num_raw_constants": 634,
+        "num_combined_terms": 372,
+        "build_time_seconds": 0.157088,
+        "integration_time_seconds": 4.510269
+      },
+      "convergence": {
+        "total_couplings": 42,
+        "converged_count": 32,
+        "failed_count": 10,
+        "convergence_fraction": 0.7619047619047619,
+        "status_counts": {
+          "converged": 32,
+          "diverged": 10
+        },
+        "first_unsuccessful_g": 1.39,
+        "last_converged_g": 1.385,
+        "has_disconnected_convergence": false
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 32,
+          "failed_points": 10,
+          "convergence_fraction": 0.7619047619047619,
+          "max_abs_error": 0.0005584229232585836,
+          "rms_abs_error": 0.0002768170438494044,
+          "max_rel_error_pct": 0.06435750545275258,
+          "mean_rel_error_pct": 0.021141634732281592,
+          "max_final_rod_weighted_among_converged": 9.892852635586705e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 1.1143974631977471e-11,
+          "ed_max_n_basis_on_common_points": 80
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 32,
+          "failed_points": 10,
+          "convergence_fraction": 0.7619047619047619,
+          "max_abs_error": 0.006387776266747025,
+          "rms_abs_error": 0.003467172582357253,
+          "max_rel_error_pct": 0.21534252967213446,
+          "mean_rel_error_pct": 0.08157403878916283,
+          "max_final_rod_weighted_among_converged": 9.892852635586705e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 7.228040388440604e-11,
+          "ed_max_n_basis_on_common_points": 80
+        }
+      }
+    },
+    "Reduced_qp1_O7": {
+      "run_id": "Reduced_qp1_O7",
+      "display_label": "Reduced(qp=1) O7",
+      "generator": "Reduced(qp=1)",
+      "generator_stability": "stable",
+      "truncation": "PerturbativeOrder(max_order=7)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "full",
+      "order": 7,
+      "omax": {
+        "enabled": false
+      },
+      "symbolic_stats": {
+        "num_operators": 44,
+        "num_raw_constants": 1013,
+        "num_combined_terms": 803,
+        "build_time_seconds": 0.128023,
+        "integration_time_seconds": 10.277471
+      },
+      "convergence": {
+        "total_couplings": 42,
+        "converged_count": 10,
+        "failed_count": 32,
+        "convergence_fraction": 0.23809523809523808,
+        "status_counts": {
+          "converged": 10,
+          "diverged": 32
+        },
+        "first_unsuccessful_g": 0.555,
+        "last_converged_g": 0.58,
+        "has_disconnected_convergence": true
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 10,
+          "failed_points": 32,
+          "convergence_fraction": 0.23809523809523808,
+          "max_abs_error": 0.00024819173553281004,
+          "rms_abs_error": 0.00011425805998534121,
+          "max_rel_error_pct": 0.034652008727789264,
+          "mean_rel_error_pct": 0.011328055311768895,
+          "max_final_rod_weighted_among_converged": 9.988769178263045e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 2.2037927038809357e-13,
+          "ed_max_n_basis_on_common_points": 80
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 10,
+          "failed_points": 32,
+          "convergence_fraction": 0.23809523809523808,
+          "max_abs_error": 0.006755986734115815,
+          "rms_abs_error": 0.003437052659525338,
+          "max_rel_error_pct": 0.282882686432389,
+          "mean_rel_error_pct": 0.11101164901690289,
+          "max_final_rod_weighted_among_converged": 9.988769178263045e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 2.710276447714932e-12,
+          "ed_max_n_basis_on_common_points": 80
+        }
+      }
+    }
+  },
+  "common_domain_comparisons": {
+    "comparison_group:o7_boundary_mku_vs_reduced_qp1": {
+      "0": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O7",
+          "Reduced_qp1_O7"
+        ],
+        "total_grid_points": 42,
+        "common_point_count": 10,
+        "common_g_min": 0.0,
+        "common_g_max": 0.58,
+        "is_contiguous": false,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 2.2037927038809357e-13,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O7": {
+            "display_label": "MKU O7",
+            "method_specific_valid_points": 32,
+            "common_domain_points": 10,
+            "max_abs_error": 2.799132647768321e-05,
+            "rms_abs_error": 1.9093586171537146e-05,
+            "max_rel_error_pct": 0.003908090200202708,
+            "mean_rel_error_pct": 0.002219864141901407
+          },
+          "Reduced_qp1_O7": {
+            "display_label": "Reduced(qp=1) O7",
+            "method_specific_valid_points": 10,
+            "common_domain_points": 10,
+            "max_abs_error": 0.00024819173553281004,
+            "rms_abs_error": 0.00011425805998534121,
+            "max_rel_error_pct": 0.034652008727789264,
+            "mean_rel_error_pct": 0.011328055311768895
+          }
+        }
+      },
+      "1": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O7",
+          "Reduced_qp1_O7"
+        ],
+        "total_grid_points": 42,
+        "common_point_count": 10,
+        "common_g_min": 0.0,
+        "common_g_max": 0.58,
+        "is_contiguous": false,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 2.710276447714932e-12,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O7": {
+            "display_label": "MKU O7",
+            "method_specific_valid_points": 32,
+            "common_domain_points": 10,
+            "max_abs_error": 0.0004933389978631908,
+            "rms_abs_error": 0.0003401870887612254,
+            "max_rel_error_pct": 0.02053497965888237,
+            "mean_rel_error_pct": 0.011849864124018939
+          },
+          "Reduced_qp1_O7": {
+            "display_label": "Reduced(qp=1) O7",
+            "method_specific_valid_points": 10,
+            "common_domain_points": 10,
+            "max_abs_error": 0.006755986734115815,
+            "rms_abs_error": 0.003437052659525338,
+            "max_rel_error_pct": 0.282882686432389,
+            "mean_rel_error_pct": 0.11101164901690289
+          }
+        }
+      }
+    }
+  }
+}

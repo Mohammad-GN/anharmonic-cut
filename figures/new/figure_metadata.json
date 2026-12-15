@@ -1,0 +1,627 @@
+{
+  "output_name": "new",
+  "source_run_uid": "new_20261215T115855_4a049696",
+  "source_config_fingerprint": "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd",
+  "figure_format": "png",
+  "png_dpi": 300,
+  "error_y_scale": "linear",
+  "error_domain_mode": "common",
+  "convergence_policy": "all_independent",
+  "plot_selection": {
+    "energy": true,
+    "error_vs_g": true,
+    "error_vs_order": false,
+    "rod": true,
+    "direct_comparisons": true
+  },
+  "planned_counts_by_category": {
+    "energy": 2,
+    "error_vs_g": 4,
+    "error_vs_order": 0,
+    "rod": 4,
+    "direct_comparisons": 0
+  },
+  "generated_file_count": 10,
+  "figures": [
+    {
+      "filename": "E0_vs_g.png",
+      "category": "energy",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 81
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "O3",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "O2",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 0
+    },
+    {
+      "filename": "E0_common_domain_abs_error_vs_g.png",
+      "category": "error_vs_g",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 0.35,
+        "num_points": 8
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "O3",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "O2",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 0,
+      "error_kind": "abs",
+      "error_y_scale": "linear",
+      "domain_scope": "common"
+    },
+    {
+      "filename": "E0_common_domain_rel_error_vs_g.png",
+      "category": "error_vs_g",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 0.35,
+        "num_points": 8
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "O3",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "O2",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 0,
+      "error_kind": "rel",
+      "error_y_scale": "linear",
+      "domain_scope": "common"
+    },
+    {
+      "filename": "E1_vs_g.png",
+      "category": "energy",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 81
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "O3",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "O2",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 1
+    },
+    {
+      "filename": "E1_common_domain_abs_error_vs_g.png",
+      "category": "error_vs_g",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 0.35,
+        "num_points": 8
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "O3",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "O2",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 1,
+      "error_kind": "abs",
+      "error_y_scale": "linear",
+      "domain_scope": "common"
+    },
+    {
+      "filename": "E1_common_domain_rel_error_vs_g.png",
+      "category": "error_vs_g",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 0.35,
+        "num_points": 8
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "O3",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "O2",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 1,
+      "error_kind": "rel",
+      "error_y_scale": "linear",
+      "domain_scope": "common"
+    },
+    {
+      "filename": "ROD_Reduced_qp1_O2_vs_ell.png",
+      "category": "rod",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O2",
+          "legend_label": "Reduced(qp=1) O2 Full",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=2)",
+          "order": 2,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "filename": "ROD_Reduced_qp1_O3_vs_ell.png",
+      "category": "rod",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O3",
+          "legend_label": "Reduced(qp=1) O3 Full",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=3)",
+          "order": 3,
+          "omax": {
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "filename": "ROD_Reduced_qp1_O4_omax_qp1_vs_ell.png",
+      "category": "rod",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O4_omax_qp1",
+          "legend_label": "Reduced(qp=1) O4 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=4) + DeepCUTOmax(max_order=4, target_qp=1)",
+          "order": 4,
+          "omax": {
+            "enabled": true,
+            "max_order": 4,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 9,
+            "removed_operators": 11,
+            "full_operators": 20,
+            "retained_combined_terms": 40,
+            "full_combined_terms": 140
+          }
+        }
+      ]
+    },
+    {
+      "filename": "ROD_Reduced_qp1_O5_omax_qp1_vs_ell.png",
+      "category": "rod",
+      "figure_format": "png",
+      "omega": 1.0,
+      "source_run_uids": [
+        "new_20261215T115855_4a049696"
+      ],
+      "source_config_fingerprints": [
+        "4a049696d96b6f612d5ff6663f685d315f41f477eba3c23d054d1dae4bd7bfcd"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "Reduced_qp1_O5_omax_qp1",
+          "legend_label": "Reduced(qp=1) O5 Omax (qp=1)",
+          "generator": "Reduced(qp=1)",
+          "truncation": "PerturbativeOrder(max_order=5) + DeepCUTOmax(max_order=5, target_qp=1)",
+          "order": 5,
+          "omax": {
+            "enabled": true,
+            "max_order": 5,
+            "target_qp": 1,
+            "iterations": 4,
+            "retained_operators": 13,
+            "removed_operators": 14,
+            "full_operators": 27,
+            "retained_combined_terms": 76,
+            "full_combined_terms": 270
+          }
+        }
+      ]
+    }
+  ]
+}

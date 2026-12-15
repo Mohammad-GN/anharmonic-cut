@@ -1,0 +1,289 @@
+{
+  "dataset_dir": "results/milestone81_o6_full_vs_omax",
+  "run_uid": "milestone81_o6_full_vs_omax_20261215T100835_b289fdab",
+  "config_fingerprint": "b289fdab9a859f0d315f27f197e1cec69269d34fec2efe2fe6411fb75cf2914b",
+  "common_domain_comparisons": {
+    "omax_pair:MKU_O6_omax_cmp": {
+      "0": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O6_full",
+          "MKU_O6_omax_qp1"
+        ],
+        "total_grid_points": 15,
+        "common_point_count": 7,
+        "common_g_min": 0.0,
+        "common_g_max": 0.65,
+        "is_contiguous": true,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 2.530864406935507e-12,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O6_full": {
+            "display_label": "MKU O6 (full)",
+            "method_specific_valid_points": 7,
+            "common_domain_points": 7,
+            "max_abs_error": 8.429688199618202e-05,
+            "rms_abs_error": 4.030480078163494e-05,
+            "max_rel_error_pct": 0.01150504948346616,
+            "mean_rel_error_pct": 0.0034122905668262362
+          },
+          "MKU_O6_omax_qp1": {
+            "display_label": "MKU O6 (Omax qp1)",
+            "method_specific_valid_points": 14,
+            "common_domain_points": 7,
+            "max_abs_error": 0.0014618351407669206,
+            "rms_abs_error": 0.0007480952996534401,
+            "max_rel_error_pct": 0.19951491956671524,
+            "mean_rel_error_pct": 0.06669608189647704
+          }
+        }
+      },
+      "1": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O6_full",
+          "MKU_O6_omax_qp1"
+        ],
+        "total_grid_points": 15,
+        "common_point_count": 7,
+        "common_g_min": 0.0,
+        "common_g_max": 0.65,
+        "is_contiguous": true,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 4.6197712322282314e-11,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O6_full": {
+            "display_label": "MKU O6 (full)",
+            "method_specific_valid_points": 7,
+            "common_domain_points": 7,
+            "max_abs_error": 0.001636419963856106,
+            "rms_abs_error": 0.0007840910500012625,
+            "max_rel_error_pct": 0.06635780397403397,
+            "mean_rel_error_pct": 0.019859295789645598
+          },
+          "MKU_O6_omax_qp1": {
+            "display_label": "MKU O6 (Omax qp1)",
+            "method_specific_valid_points": 14,
+            "common_domain_points": 7,
+            "max_abs_error": 0.012013547047902584,
+            "rms_abs_error": 0.006548490804656807,
+            "max_rel_error_pct": 0.48715648650425114,
+            "mean_rel_error_pct": 0.18242804267457918
+          }
+        }
+      }
+    },
+    "comparison_group:o6_full_vs_omax": {
+      "0": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O6_full",
+          "MKU_O6_omax_qp1"
+        ],
+        "total_grid_points": 15,
+        "common_point_count": 7,
+        "common_g_min": 0.0,
+        "common_g_max": 0.65,
+        "is_contiguous": true,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 2.530864406935507e-12,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O6_full": {
+            "display_label": "MKU O6 (full)",
+            "method_specific_valid_points": 7,
+            "common_domain_points": 7,
+            "max_abs_error": 8.429688199618202e-05,
+            "rms_abs_error": 4.030480078163494e-05,
+            "max_rel_error_pct": 0.01150504948346616,
+            "mean_rel_error_pct": 0.0034122905668262362
+          },
+          "MKU_O6_omax_qp1": {
+            "display_label": "MKU O6 (Omax qp1)",
+            "method_specific_valid_points": 14,
+            "common_domain_points": 7,
+            "max_abs_error": 0.0014618351407669206,
+            "rms_abs_error": 0.0007480952996534401,
+            "max_rel_error_pct": 0.19951491956671524,
+            "mean_rel_error_pct": 0.06669608189647704
+          }
+        }
+      },
+      "1": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O6_full",
+          "MKU_O6_omax_qp1"
+        ],
+        "total_grid_points": 15,
+        "common_point_count": 7,
+        "common_g_min": 0.0,
+        "common_g_max": 0.65,
+        "is_contiguous": true,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 4.6197712322282314e-11,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O6_full": {
+            "display_label": "MKU O6 (full)",
+            "method_specific_valid_points": 7,
+            "common_domain_points": 7,
+            "max_abs_error": 0.001636419963856106,
+            "rms_abs_error": 0.0007840910500012625,
+            "max_rel_error_pct": 0.06635780397403397,
+            "mean_rel_error_pct": 0.019859295789645598
+          },
+          "MKU_O6_omax_qp1": {
+            "display_label": "MKU O6 (Omax qp1)",
+            "method_specific_valid_points": 14,
+            "common_domain_points": 7,
+            "max_abs_error": 0.012013547047902584,
+            "rms_abs_error": 0.006548490804656807,
+            "max_rel_error_pct": 0.48715648650425114,
+            "mean_rel_error_pct": 0.18242804267457918
+          }
+        }
+      }
+    }
+  },
+  "runs": {
+    "MKU_O6_full": {
+      "run_id": "MKU_O6_full",
+      "display_label": "MKU O6 (full)",
+      "generator": "MKU",
+      "generator_stability": "stable",
+      "truncation": "PerturbativeOrder(max_order=6)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "full",
+      "order": 6,
+      "omax": {
+        "enabled": false
+      },
+      "symbolic_stats": {
+        "num_operators": 21,
+        "num_raw_constants": 444,
+        "num_combined_terms": 266,
+        "build_time_seconds": 0.144404,
+        "integration_time_seconds": 2.009148
+      },
+      "convergence": {
+        "total_couplings": 15,
+        "converged_count": 7,
+        "failed_count": 8,
+        "convergence_fraction": 0.4666666666666667,
+        "status_counts": {
+          "converged": 7,
+          "diverged": 8
+        },
+        "first_unsuccessful_g": 0.7,
+        "last_converged_g": 0.65,
+        "has_disconnected_convergence": false
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 7,
+          "failed_points": 8,
+          "convergence_fraction": 0.4666666666666667,
+          "max_abs_error": 8.429688199618202e-05,
+          "rms_abs_error": 4.030480078163494e-05,
+          "max_rel_error_pct": 0.01150504948346616,
+          "mean_rel_error_pct": 0.0034122905668262362,
+          "max_final_rod_weighted_among_converged": 9.523059988314682e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 2.530864406935507e-12,
+          "ed_max_n_basis_on_common_points": 80
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 7,
+          "failed_points": 8,
+          "convergence_fraction": 0.4666666666666667,
+          "max_abs_error": 0.001636419963856106,
+          "rms_abs_error": 0.0007840910500012625,
+          "max_rel_error_pct": 0.06635780397403397,
+          "mean_rel_error_pct": 0.019859295789645598,
+          "max_final_rod_weighted_among_converged": 9.523059988314682e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 4.6197712322282314e-11,
+          "ed_max_n_basis_on_common_points": 80
+        }
+      }
+    },
+    "MKU_O6_omax_qp1": {
+      "run_id": "MKU_O6_omax_qp1",
+      "display_label": "MKU O6 (Omax qp1)",
+      "generator": "MKU",
+      "generator_stability": "stable",
+      "truncation": "PerturbativeOrder(max_order=6) + DeepCUTOmax(max_order=6, target_qp=1)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "omax_qp1",
+      "order": 6,
+      "omax": {
+        "enabled": true,
+        "max_order": 6,
+        "target_qp": 1,
+        "iterations": 5,
+        "retained_operators": 13,
+        "removed_operators": 8,
+        "full_operators": 21,
+        "retained_combined_terms": 100,
+        "full_combined_terms": 266
+      },
+      "symbolic_stats": {
+        "num_operators": 13,
+        "num_raw_constants": 145,
+        "num_combined_terms": 100,
+        "build_time_seconds": 0.003253,
+        "integration_time_seconds": 1.891011
+      },
+      "convergence": {
+        "total_couplings": 15,
+        "converged_count": 14,
+        "failed_count": 1,
+        "convergence_fraction": 0.9333333333333333,
+        "status_counts": {
+          "converged": 14,
+          "diverged": 1
+        },
+        "first_unsuccessful_g": 4.0,
+        "last_converged_g": 3.0,
+        "has_disconnected_convergence": false
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 14,
+          "failed_points": 1,
+          "convergence_fraction": 0.9333333333333333,
+          "max_abs_error": 0.06180280971970464,
+          "rms_abs_error": 0.01844393282237799,
+          "max_rel_error_pct": 5.8289884455935255,
+          "mean_rel_error_pct": 0.8672383657338422,
+          "max_final_rod_weighted_among_converged": 9.885877279598798e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 1.4350742816304773e-11,
+          "ed_max_n_basis_on_common_points": 100
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 14,
+          "failed_points": 1,
+          "convergence_fraction": 0.9333333333333333,
+          "max_abs_error": 0.04220724517609398,
+          "rms_abs_error": 0.01992184697164544,
+          "max_rel_error_pct": 1.2817776924219249,
+          "mean_rel_error_pct": 0.517975069398063,
+          "max_final_rod_weighted_among_converged": 9.885877279598798e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 4.6197712322282314e-11,
+          "ed_max_n_basis_on_common_points": 100
+        }
+      }
+    }
+  }
+}
