@@ -6,7 +6,7 @@ $$H = \frac{1}{2} p^2 + \frac{1}{2}\omega^2 x^2 + g x^4, \qquad \omega > 0,\; g 
 
 The package performs exact symbolic bosonic operator algebra over $\mathbb{Q}$ (`fractions.Fraction`), derives the nonlinear DeepCUT flow differential equations automatically from canonical commutators ($[a, a^\dagger] = 1$), supports both **full-basis DeepCUT** and **$O_{\max}$-pruned DeepCUT** (exact fixed-point target-based backward simplification), monitors Residual Off-Diagonality (ROD), integrates the flow ODEs numerically using either the reference **Python** backend or an optional **Numba** accelerated backend, validates effective Hamiltonians and energy levels against an independent Fock-space Exact Diagonalization (ED) solver, saves compact compressed numerical caches, and generates publication-quality LaTeX figures (vector PDF or high-DPI PNG).
 
-> **Method terminology:** This project implements **DeepCUT** (numerical integration of order-truncated nonlinear flow equations at finite coupling $g$), **not** pCUT. The $O_{\max}$ stage is a target-sector simplification of the DeepCUT ODE system rather than a different physical method.
+> **Method terminology:** This project implements **DeepCUT** (numerical integration of order-truncated nonlinear flow equations at finite coupling $g$). The $O_{\max}$ stage is a target-sector simplification of the DeepCUT ODE system rather than a different physical method.
 
 ---
 
