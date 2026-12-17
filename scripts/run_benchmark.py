@@ -76,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Benchmark '{cfg.output_name}' completed at {result.executed_utc} ({calc_elapsed:.2f}s)")
     print(f"  Config fingerprint: {result.config_fingerprint[:16]}...")
+    print(f"  Backend           : {cfg.computational_backend}")
     print(f"  Coupling grid     : {len(cfg.g_values)} points in [{cfg.g_min}, {cfg.g_max}] (dg={cfg.g_step})")
     print(f"  Convergence policy: {cfg.convergence_policy}")
     print(

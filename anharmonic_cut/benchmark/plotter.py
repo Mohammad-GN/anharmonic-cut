@@ -1,4 +1,4 @@
-"""Cache-backed, journal-quality plotter for CUT energies, errors, direct comparisons, and ROD.
+"""Cache-backed, publication-quality LaTeX plotter for DeepCUT energies, absolute errors, and ROD.
 
 This module depends strictly on ``anharmonic_cut.benchmark.cache`` (never importing
 symbolic builders, ODE integrators, or Exact Diagonalization solvers) so plot
@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
+import shutil
 from typing import Any, Mapping, Sequence
 import warnings
 
@@ -19,7 +20,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import AutoMinorLocator, LogLocator, MaxNLocator, NullFormatter, ScalarFormatter
+from matplotlib.ticker import AutoMinorLocator, LogLocator, NullFormatter, ScalarFormatter
 import numpy as np
 
 from anharmonic_cut.benchmark.cache import (
@@ -35,33 +36,93 @@ FIGURE_METADATA_FILENAME = "figure_metadata.json"
 
 _SUPPORTED_ERROR_Y_SCALES = ("linear", "log")
 _SUPPORTED_FIGURE_FORMATS = ("pdf", "png")
-_SUPPORTED_ERROR_DOMAIN_MODES = ("common", "method_specific", "both")
+_DEEPCUT_ORDER_TYPES = ("deepcut_order", "perturbative_order")
 
-# Consistent journal figure size across plot families
-_FIGSIZE = (6.8, 4.8)
 
-# Colorblind-safe Okabe-Ito / Tol-inspired deterministic palette for perturbative orders
+@dataclass(frozen=True)
+class PlotStyleConfig:
+    """Centralized publication typography, tick, linewidth, and figure-size settings."""
+
+    use_tex: bool = True
+    latex_preamble: str = r"\usepackage{mathptmx}"
+    figsize: tuple[float, float] = (6.8, 4.9)
+    rod_figsize: tuple[float, float] = (6.8, 4.9)
+    axis_label_size: float = 13.5
+    tick_label_size: float = 11.5
+    legend_font_size: float = 10.5
+    param_font_size: float = 10.5
+    axes_linewidth: float = 0.9
+    major_tick_length: float = 6.5
+    major_tick_width: float = 0.9
+    minor_tick_length: float = 3.5
+    minor_tick_width: float = 0.7
+
+    @classmethod
+    def from_mapping(
+        cls, raw: Mapping[str, Any] | None = None, *, use_tex: bool | None = None
+    ) -> "PlotStyleConfig":
+        base = cls()
+        if not raw and use_tex is None:
+            return base
+        data: dict[str, Any] = {
+            "use_tex": base.use_tex,
+            "latex_preamble": base.latex_preamble,
+            "figsize": base.figsize,
+            "rod_figsize": base.rod_figsize,
+            "axis_label_size": base.axis_label_size,
+            "tick_label_size": base.tick_label_size,
+            "legend_font_size": base.legend_font_size,
+            "param_font_size": base.param_font_size,
+            "axes_linewidth": base.axes_linewidth,
+            "major_tick_length": base.major_tick_length,
+            "major_tick_width": base.major_tick_width,
+            "minor_tick_length": base.minor_tick_length,
+            "minor_tick_width": base.minor_tick_width,
+        }
+        if raw:
+            unknown = set(raw.keys()) - set(data.keys())
+            if unknown:
+                raise ValueError(
+                    f"Unknown PLOT_STYLE keys {sorted(unknown)}. Allowed: {sorted(data.keys())}."
+                )
+            for k, v in raw.items():
+                if k in ("figsize", "rod_figsize"):
+                    data[k] = (float(v[0]), float(v[1]))
+                elif k == "use_tex":
+                    if not isinstance(v, bool):
+                        raise ValueError(f"PLOT_STYLE['use_tex'] must be bool, got {v!r}.")
+                    data[k] = v
+                elif k == "latex_preamble":
+                    data[k] = str(v)
+                else:
+                    data[k] = float(v)
+        if use_tex is not None:
+            data["use_tex"] = bool(use_tex)
+        return cls(**data)
+
+
+# Colorblind-safe Okabe-Ito / Tol-inspired deterministic palette for DeepCUT orders
 # Format: (color, linestyle, linewidth, marker)
 _ORDER_PALETTE: dict[int, tuple[str, object, float, str]] = {
-    1: ("#66a61e", ":", 1.8, "v"),
-    2: ("#D55E00", "-.", 1.9, "s"),
-    3: ("#CC79A7", "--", 1.9, "^"),
-    4: ("#0072B2", "-", 2.2, "o"),
-    5: ("#009E73", (0, (5, 1.4)), 2.0, "D"),
-    6: ("#E69F00", (0, (2.2, 1.1)), 2.0, "P"),
-    7: ("#882255", (0, (5, 1.4, 1.2, 1.4)), 2.0, "X"),
-    8: ("#332288", "-", 1.9, "*"),
+    1: ("#66a61e", ":", 1.9, "v"),
+    2: ("#D55E00", "-.", 2.0, "s"),
+    3: ("#CC79A7", "--", 2.0, "^"),
+    4: ("#0072B2", "-", 2.3, "o"),
+    5: ("#009E73", (0, (5, 1.4)), 2.1, "D"),
+    6: ("#E69F00", (0, (2.2, 1.1)), 2.1, "P"),
+    7: ("#882255", (0, (5, 1.4, 1.2, 1.4)), 2.1, "X"),
+    8: ("#332288", "-", 2.0, "*"),
 }
 
 # Distinct color + linestyle + marker styles for direct multi-method / variant comparisons
 _METHOD_STYLE_CYCLE: list[tuple[str, object, float, str]] = [
-    ("#0072B2", "-", 2.1, "o"),
-    ("#D55E00", "--", 2.0, "s"),
-    ("#009E73", "-.", 2.0, "^"),
-    ("#882255", (0, (5, 1.4, 1.2, 1.4)), 2.0, "D"),
-    ("#E69F00", ":", 2.1, "P"),
-    ("#CC79A7", (0, (3.5, 1.3)), 2.0, "v"),
-    ("#332288", "--", 1.9, "X"),
+    ("#0072B2", "-", 2.2, "o"),
+    ("#D55E00", "--", 2.1, "s"),
+    ("#009E73", "-.", 2.1, "^"),
+    ("#882255", (0, (5, 1.4, 1.2, 1.4)), 2.1, "D"),
+    ("#E69F00", ":", 2.2, "P"),
+    ("#CC79A7", (0, (3.5, 1.3)), 2.1, "v"),
+    ("#332288", "--", 2.0, "X"),
 ]
 
 _ROD_COLORS: list[str] = [
@@ -80,7 +141,7 @@ _ROD_COLORS: list[str] = [
 _ED_STYLE: dict[str, object] = {
     "color": "#111111",
     "linestyle": "-",
-    "linewidth": 1.65,
+    "linewidth": 1.7,
     "zorder": 10,
 }
 
@@ -91,22 +152,38 @@ def _order_style(order: int | None, fallback_idx: int) -> tuple[str, object, flo
     return _METHOD_STYLE_CYCLE[fallback_idx % len(_METHOD_STYLE_CYCLE)]
 
 
-def _configure_matplotlib() -> None:
+def _tex_escape(text: str) -> str:
+    """Escape bare underscores for safe LaTeX text rendering."""
+    return text.replace("_", r"\_")
+
+
+def _configure_matplotlib(style: PlotStyleConfig) -> None:
+    """Configure Matplotlib with real LaTeX rendering (raising clearly if LaTeX is absent)."""
+    if style.use_tex and shutil.which("latex") is None:
+        raise RuntimeError(
+            "LaTeX rendering (USE_TEX=True) was requested, but no 'latex' executable was found "
+            "on PATH. Install a TeX distribution (e.g., texlive-latex-base + texlive-fonts-recommended "
+            "+ dvipng) or explicitly set USE_TEX = False in benchmark_config.py / --no-tex. "
+            "Silent fallback to mathtext is intentionally disabled."
+        )
+
     plt.rcParams.update(
         {
+            "text.usetex": style.use_tex,
+            "text.latex.preamble": style.latex_preamble if style.use_tex else "",
             "font.family": "serif",
-            "font.serif": ["STIXGeneral", "DejaVu Serif", "Times New Roman"],
+            "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
             "mathtext.fontset": "stix",
-            "axes.linewidth": 0.9,
+            "axes.linewidth": style.axes_linewidth,
+            "axes.labelsize": style.axis_label_size,
+            "xtick.labelsize": style.tick_label_size,
+            "ytick.labelsize": style.tick_label_size,
+            "legend.fontsize": style.legend_font_size,
             "xtick.direction": "in",
             "ytick.direction": "in",
             "xtick.top": True,
             "ytick.right": True,
-            "legend.frameon": True,
-            "legend.fancybox": False,
-            "legend.edgecolor": "#666666",
-            "legend.facecolor": "white",
-            "legend.framealpha": 0.90,
+            "legend.frameon": False,
             "savefig.facecolor": "white",
             "savefig.bbox": "tight",
         }
@@ -141,19 +218,6 @@ def _validate_error_y_scale(scale: str) -> str:
     return norm
 
 
-def _validate_error_domain_mode(mode: str) -> str:
-    if not isinstance(mode, str):
-        raise ValueError(
-            f"error_domain_mode must be a string in {list(_SUPPORTED_ERROR_DOMAIN_MODES)}, got {mode!r}."
-        )
-    norm = mode.strip().lower()
-    if norm not in _SUPPORTED_ERROR_DOMAIN_MODES:
-        raise ValueError(
-            f"Unsupported error_domain_mode {mode!r}. Supported: {list(_SUPPORTED_ERROR_DOMAIN_MODES)}."
-        )
-    return norm
-
-
 def _save_fig(
     fig: plt.Figure,
     fig_dir: Path,
@@ -166,15 +230,15 @@ def _save_fig(
     fmt, dpi = _validate_plot_format_args(figure_format, png_dpi)
     out_path = fig_dir / f"{stem}.{fmt}"
     if fmt == "png":
-        fig.savefig(out_path, dpi=dpi, bbox_inches="tight", facecolor="white")
+        fig.savefig(out_path, dpi=dpi, bbox_inches="tight", pad_inches=0.05, facecolor="white")
     else:
-        fig.savefig(out_path, bbox_inches="tight", facecolor="white")
+        fig.savefig(out_path, bbox_inches="tight", pad_inches=0.05, facecolor="white")
     plt.close(fig)
     return out_path
 
 
 # ---------------------------------------------------------------------------
-# Metadata-driven scientific label & parameter annotation builders (Part H)
+# Metadata-driven DeepCUT label & frameless parameter annotation builders
 # ---------------------------------------------------------------------------
 
 
@@ -188,90 +252,110 @@ def format_generator_short(run: CachedRunData) -> str:
 
 
 def format_truncation_base(run: CachedRunData) -> str:
-    """Return a concise truncation label (without Omax suffix) from cached metadata."""
+    """Return a concise DeepCUT-accurate truncation label from cached metadata."""
     tname = run.truncation_name.strip()
     if " + DeepCUTOmax(" in tname:
         tname = tname.split(" + DeepCUTOmax(", 1)[0].strip()
-    if run.truncation_type == "perturbative_order":
-        return "Perturbative"
+    if run.truncation_type in _DEEPCUT_ORDER_TYPES:
+        return "DeepCUT"
     if tname.startswith("Degree(max_degree="):
         deg = tname.split("=", 1)[1].rstrip(")")
         return f"Degree({deg})"
     if tname.startswith("BandWidth(max_band="):
         bw = tname.split("=", 1)[1].rstrip(")")
         return f"BandWidth({bw})"
-    return tname
+    return _tex_escape(tname)
 
 
-def format_omax_short(run: CachedRunData) -> str | None:
-    """Return concise DeepCUT O_max label if enabled on this run, else None."""
+def format_omax_short(run: CachedRunData, *, latex: bool = False) -> str | None:
+    """Return concise O_max-pruned DeepCUT descriptor if enabled on this run, else None."""
     omax = run.omax_info or {}
     if not omax.get("enabled", False):
         return None
     if omax.get("target_qp") is not None:
-        return f"Omax (qp={omax['target_qp']})"
+        qp = omax["target_qp"]
+        return rf"$O_{{\max}}$-pruned ($\mathrm{{qp}}={qp}$)" if latex else f"O_max-pruned (qp={qp})"
     tmonos = omax.get("target_monomials")
     if tmonos:
-        return f"Omax ({len(tmonos)} targets)"
-    return "Omax"
+        return (
+            rf"$O_{{\max}}$-pruned ({len(tmonos)} targets)"
+            if latex
+            else f"O_max-pruned ({len(tmonos)} targets)"
+        )
+    return r"$O_{\max}$-pruned" if latex else "O_max-pruned"
 
 
 def format_method_legend_label(
     run: CachedRunData,
     *,
     for_primary_sweep: bool = False,
+    latex: bool = False,
 ) -> str:
-    """Build an unambiguous scientific legend label directly from cached run metadata.
+    """Build an unambiguous DeepCUT legend label directly from cached run metadata.
 
     Examples:
-      - Primary perturbative sweep: ``"O4"``, ``"O6 (Omax qp=1)"``
-      - Direct comparison: ``"MKU O6 Full"``, ``"MKU O6 Omax (qp=1)"``,
-        ``"Reduced(qp=1) O7 Full"``, ``"Wegner(trunc=True) Degree(4)"``
+      - Primary DeepCUT order sweep: ``"Order 4"``, ``"Order 6 (O_max-pruned, qp=1)"``
+      - Direct comparison: ``"MKU, Order 6 (Full-basis)"``,
+        ``"MKU, Order 6 (O_max-pruned, qp=1)"``, ``"Reduced(qp=1), Order 7 (Full-basis)"``,
+        ``"Wegner(trunc=True), Degree(4)"``
     """
-    omax_str = format_omax_short(run)
-    if for_primary_sweep and run.truncation_type == "perturbative_order" and run.order is not None:
+    omax_str = format_omax_short(run, latex=latex)
+    is_order_trunc = run.truncation_type in _DEEPCUT_ORDER_TYPES and run.order is not None
+
+    if for_primary_sweep and is_order_trunc:
         if omax_str is not None:
-            return f"O{run.order} {omax_str}"
-        return f"O{run.order}"
+            return f"Order {run.order} ({omax_str})"
+        return f"Order {run.order}"
 
     gen_s = format_generator_short(run)
-    if run.truncation_type == "perturbative_order" and run.order is not None:
-        variant_s = omax_str if omax_str is not None else "Full"
-        return f"{gen_s} O{run.order} {variant_s}"
+    if is_order_trunc:
+        if omax_str is not None:
+            return f"{gen_s}, Order {run.order} ({omax_str})"
+        return f"{gen_s}, Order {run.order} (Full-basis)"
 
     trunc_s = format_truncation_base(run)
     if omax_str is not None:
-        return f"{gen_s} {trunc_s} {omax_str}"
-    return f"{gen_s} {trunc_s}"
+        return f"{gen_s}, {trunc_s} ({omax_str})"
+    return f"{gen_s}, {trunc_s}"
 
 
 def _deduplicate_legend_labels(
     runs: Sequence[CachedRunData],
     *,
     for_primary_sweep: bool = False,
+    latex: bool = False,
 ) -> list[str]:
-    raw_labels = [format_method_legend_label(r, for_primary_sweep=for_primary_sweep) for r in runs]
+    raw_labels = [
+        format_method_legend_label(r, for_primary_sweep=for_primary_sweep, latex=latex)
+        for r in runs
+    ]
     counts: dict[str, int] = {}
     for lbl in raw_labels:
         counts[lbl] = counts.get(lbl, 0) + 1
     out: list[str] = []
     for r, lbl in zip(runs, raw_labels):
         if counts[lbl] > 1:
-            out.append(f"{lbl} [{r.run_id}]")
+            rid_safe = _tex_escape(r.run_id) if latex else r.run_id
+            out.append(f"{lbl} [{rid_safe}]")
         else:
             out.append(lbl)
     return out
 
 
-def _summarize_orders(runs: Sequence[CachedRunData]) -> str | None:
+def _summarize_orders(runs: Sequence[CachedRunData], *, latex: bool = False) -> str | None:
     orders = sorted({r.order for r in runs if r.order is not None})
     if not orders:
         return None
     if len(orders) == 1:
-        return f"O{orders[0]}"
+        return rf"$\mathrm{{Order}} = {orders[0]}$" if latex else f"Order = {orders[0]}"
     if orders == list(range(orders[0], orders[-1] + 1)):
-        return f"O{orders[0]}–O{orders[-1]}"
-    return ", ".join(f"O{o}" for o in orders)
+        return (
+            rf"$\mathrm{{Order}} = {orders[0]}\text{{--}}{orders[-1]}$"
+            if False
+            else (f"Order {orders[0]}--{orders[-1]}" if latex else f"Order {orders[0]}-{orders[-1]}")
+        )
+    joined = ", ".join(str(o) for o in orders)
+    return f"Order {joined}"
 
 
 def build_energy_annotation(
@@ -279,12 +363,13 @@ def build_energy_annotation(
     runs: Sequence[CachedRunData],
     *,
     is_direct_comparison: bool = False,
+    latex: bool = True,
 ) -> str:
-    """Build compact parameter annotation for Energy figures strictly from cached metadata."""
+    """Build clean frameless DeepCUT parameter annotation for Energy figures from cached metadata."""
     lines: list[str] = []
     gens = list(dict.fromkeys(format_generator_short(r) for r in runs))
     truncs = list(dict.fromkeys(format_truncation_base(r) for r in runs))
-    omaxes = list(dict.fromkeys(format_omax_short(r) for r in runs))
+    omaxes = list(dict.fromkeys(format_omax_short(r, latex=latex) for r in runs))
 
     if is_direct_comparison:
         line1 = rf"$\omega = {omega:g}$"
@@ -292,24 +377,29 @@ def build_energy_annotation(
             line1 += f", {gens[0]}"
         lines.append(line1)
         if len(truncs) == 1:
-            ord_s = _summarize_orders(runs)
-            if truncs[0] == "Perturbative" and ord_s:
-                lines.append(f"Perturbative ({ord_s})")
+            ord_s = _summarize_orders(runs, latex=latex)
+            if truncs[0] == "DeepCUT" and ord_s:
+                lines.append(f"DeepCUT ({ord_s})")
             else:
                 lines.append(truncs[0])
+        else:
+            lines.append("DeepCUT")
         return "\n".join(lines)
 
     gen_part = gens[0] if len(gens) == 1 else "Multiple generators"
     lines.append(rf"$\omega = {omega:g}$, {gen_part}")
     trunc_part = truncs[0] if len(truncs) == 1 else "Multiple truncations"
-    ord_s = _summarize_orders(runs)
-    if trunc_part == "Perturbative" and ord_s:
-        t_line = f"Perturbative ({ord_s})"
+    ord_s = _summarize_orders(runs, latex=latex)
+    if trunc_part == "DeepCUT" and ord_s:
+        if len(omaxes) == 1 and omaxes[0] is not None:
+            lines.append(f"DeepCUT ({ord_s}), {omaxes[0]}")
+        else:
+            lines.append(f"Full-basis DeepCUT ({ord_s})")
     else:
         t_line = trunc_part
-    if len(omaxes) == 1 and omaxes[0] is not None:
-        t_line += f", {omaxes[0]}"
-    lines.append(t_line)
+        if len(omaxes) == 1 and omaxes[0] is not None:
+            t_line += f", {omaxes[0]}"
+        lines.append(t_line)
     return "\n".join(lines)
 
 
@@ -318,55 +408,59 @@ def build_error_annotation(
     level: int,
     runs: Sequence[CachedRunData],
     *,
-    domain_scope: str,
     is_direct_comparison: bool = False,
-    common_point_count: int | None = None,
+    latex: bool = True,
 ) -> str:
-    """Build compact parameter annotation for Error figures strictly from cached metadata."""
-    domain_text = (
-        f"Common domain ({common_point_count} pts)"
-        if (domain_scope == "common" and common_point_count is not None)
-        else ("Common domain" if domain_scope == "common" else "Method-specific domain")
-    )
+    """Build clean frameless DeepCUT parameter annotation for Absolute Error figures."""
     gens = list(dict.fromkeys(format_generator_short(r) for r in runs))
     truncs = list(dict.fromkeys(format_truncation_base(r) for r in runs))
-    omaxes = list(dict.fromkeys(format_omax_short(r) for r in runs))
+    omaxes = list(dict.fromkeys(format_omax_short(r, latex=latex) for r in runs))
 
     lines: list[str] = [rf"$\omega = {omega:g}$, $E_{level}$"]
     if not is_direct_comparison:
         gen_part = gens[0] if len(gens) == 1 else "Multiple generators"
         trunc_part = truncs[0] if len(truncs) == 1 else "Multiple truncations"
-        ord_s = _summarize_orders(runs)
-        if trunc_part == "Perturbative" and ord_s:
-            spec_line = f"{gen_part}, Perturbative ({ord_s})"
+        ord_s = _summarize_orders(runs, latex=latex)
+        if trunc_part == "DeepCUT" and ord_s:
+            if len(omaxes) == 1 and omaxes[0] is not None:
+                lines.append(f"{gen_part}, DeepCUT ({ord_s})")
+                lines.append(omaxes[0])
+            else:
+                lines.append(f"{gen_part}, Full-basis DeepCUT ({ord_s})")
         else:
             spec_line = f"{gen_part}, {trunc_part}"
-        if len(omaxes) == 1 and omaxes[0] is not None:
-            spec_line += f", {omaxes[0]}"
-        lines.append(spec_line)
+            if len(omaxes) == 1 and omaxes[0] is not None:
+                spec_line += f", {omaxes[0]}"
+            lines.append(spec_line)
     elif len(gens) == 1 and len(truncs) == 1:
-        ord_s = _summarize_orders(runs)
-        if truncs[0] == "Perturbative" and ord_s:
-            lines.append(f"{gens[0]}, Perturbative ({ord_s})")
+        ord_s = _summarize_orders(runs, latex=latex)
+        if truncs[0] == "DeepCUT" and ord_s:
+            lines.append(f"{gens[0]}, DeepCUT ({ord_s})")
         else:
             lines.append(f"{gens[0]}, {truncs[0]}")
-    lines.append(domain_text)
+    else:
+        lines.append("DeepCUT")
     return "\n".join(lines)
 
 
-def build_rod_annotation(omega: float, run: CachedRunData) -> str:
-    """Build compact parameter annotation for ROD figures strictly from cached metadata."""
+def build_rod_annotation(omega: float, run: CachedRunData, *, latex: bool = True) -> str:
+    """Build clean frameless DeepCUT parameter annotation for ROD figures (omega, order, variant)."""
     gen_s = format_generator_short(run)
-    omax_s = format_omax_short(run)
-    if run.truncation_type == "perturbative_order" and run.order is not None:
-        line2 = f"Perturbative O{run.order}, {omax_s}" if omax_s else f"Perturbative O{run.order} Full"
+    omax_s = format_omax_short(run, latex=latex)
+    lines: list[str] = [rf"$\omega = {omega:g}$, {gen_s}"]
+    if run.truncation_type in _DEEPCUT_ORDER_TYPES and run.order is not None:
+        if omax_s is not None:
+            lines.append(rf"DeepCUT, $\mathrm{{Order}} = {run.order}$")
+            lines.append(omax_s)
+        else:
+            lines.append(rf"Full-basis DeepCUT, $\mathrm{{Order}} = {run.order}$")
     else:
         trunc_s = format_truncation_base(run)
-        line2 = f"{trunc_s}, {omax_s}" if omax_s else trunc_s
-    return f"$\\omega = {omega:g}$, {gen_s}\n{line2}"
+        lines.append(f"{trunc_s}, {omax_s}" if omax_s else trunc_s)
+    return "\n".join(lines)
 
 
-def _place_annotation_box(
+def _place_frameless_annotation(
     ax: plt.Axes,
     text: str,
     *,
@@ -374,8 +468,9 @@ def _place_annotation_box(
     y: float,
     ha: str,
     va: str,
+    fontsize: float,
 ) -> None:
-    """Draw a subtle, publication-ready in-axes parameter annotation box."""
+    """Draw a frameless in-axes parameter annotation (NO surrounding box)."""
     ax.text(
         x,
         y,
@@ -383,16 +478,10 @@ def _place_annotation_box(
         transform=ax.transAxes,
         ha=ha,
         va=va,
-        fontsize=8.6,
-        color="#222222",
-        linespacing=1.28,
-        bbox={
-            "boxstyle": "round,pad=0.30",
-            "facecolor": "white",
-            "edgecolor": "#999999",
-            "linewidth": 0.65,
-            "alpha": 0.90,
-        },
+        multialignment=ha if ha in ("left", "center", "right") else "left",
+        fontsize=fontsize,
+        color="#111111",
+        linespacing=1.35,
         zorder=11,
     )
 
@@ -406,11 +495,11 @@ def _pick_open_corner(
 ) -> tuple[str, float, float, str, str]:
     """Choose the clearest corner among ``preferred`` based on actual plotted curve coordinates."""
     corner_specs: dict[str, tuple[float, float, str, str, tuple[float, float, float, float]]] = {
-        "upper left": (0.025, 0.965, "left", "top", (0.01, 0.36, 0.78, 0.99)),
-        "upper center": (0.52, 0.965, "center", "top", (0.34, 0.70, 0.78, 0.99)),
-        "upper right": (0.975, 0.965, "right", "top", (0.64, 0.99, 0.78, 0.99)),
-        "lower left": (0.025, 0.04, "left", "bottom", (0.01, 0.36, 0.01, 0.23)),
-        "lower right": (0.975, 0.04, "right", "bottom", (0.64, 0.99, 0.01, 0.23)),
+        "upper left": (0.03, 0.96, "left", "top", (0.01, 0.38, 0.76, 0.99)),
+        "upper center": (0.52, 0.96, "center", "top", (0.33, 0.71, 0.76, 0.99)),
+        "upper right": (0.97, 0.96, "right", "top", (0.62, 0.99, 0.76, 0.99)),
+        "lower left": (0.03, 0.05, "left", "bottom", (0.01, 0.38, 0.01, 0.25)),
+        "lower right": (0.97, 0.05, "right", "bottom", (0.62, 0.99, 0.01, 0.25)),
     }
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
@@ -458,13 +547,7 @@ def apply_convergence_policy(
     statuses: Sequence[str],
     policy: str = "all_independent",
 ) -> np.ndarray:
-    """Filter plotted values according to the configured convergence policy.
-
-    - ``"all_independent"``: retains every independently ``"converged"`` point; non-converged
-      points become ``NaN`` so plotting breaks lines across failures without bridging.
-    - ``"stop_after_first_failure"``: masks all points at and after the first non-converged
-      coupling point (while leaving stored raw cache records completely intact).
-    """
+    """Filter plotted values according to the configured convergence policy."""
     arr = np.array(values, dtype=np.float64, copy=True)
     if arr.shape[0] != len(statuses):
         raise ValueError(
@@ -494,12 +577,7 @@ def contiguous_valid_segments(
     *,
     require_positive: bool = False,
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Split ``(gs, vals)`` into contiguous valid segments so lines NEVER bridge failed points.
-
-    When ``require_positive=True`` (logarithmic error axes), values ``<= 0`` are excluded
-    purely at the visualization layer without altering stored numerical arrays or connecting
-    across failed gaps.
-    """
+    """Split ``(gs, vals)`` into contiguous valid segments so lines NEVER bridge failed points."""
     valid = np.isfinite(vals)
     if require_positive:
         valid = valid & (vals > 0.0)
@@ -531,7 +609,11 @@ def compute_common_plot_mask(
     level: int,
     convergence_policy: str,
 ) -> tuple[np.ndarray, bool]:
-    """Return ``(common_mask, domains_differ)`` over all eligible runs supporting ``level``."""
+    """Return ``(common_mask, domains_differ)`` over eligible runs supporting ``level``.
+
+    Retained for quantitative audit/diagnostic utilities; ordinary error plots display
+    each run's own valid converged points without masking other curves.
+    """
     n_g = ed_ref.g_values.shape[0]
     eligible = [
         r for r in runs if (r.decoupled_max_level is None) or (level <= r.decoupled_max_level)
@@ -561,6 +643,29 @@ def compute_common_plot_mask(
 # ---------------------------------------------------------------------------
 
 
+def _style_ticks(ax: plt.Axes, style: PlotStyleConfig) -> None:
+    ax.tick_params(
+        axis="both",
+        which="major",
+        direction="in",
+        labelsize=style.tick_label_size,
+        length=style.major_tick_length,
+        width=style.major_tick_width,
+        top=True,
+        right=True,
+        pad=4.0,
+    )
+    ax.tick_params(
+        axis="both",
+        which="minor",
+        direction="in",
+        length=style.minor_tick_length,
+        width=style.minor_tick_width,
+        top=True,
+        right=True,
+    )
+
+
 def _plot_energy_figure(
     *,
     level: int,
@@ -576,10 +681,11 @@ def _plot_energy_figure(
     stem: str,
     figure_format: str,
     png_dpi: int,
+    style: PlotStyleConfig,
     is_direct_comparison: bool = False,
 ) -> Path | None:
-    """Render a journal-quality energy figure E_level(g) with broken lines across failed points."""
-    fig, ax = plt.subplots(figsize=_FIGSIZE)
+    """Render a publication-quality DeepCUT energy figure E_level(g) with frameless labels."""
+    fig, ax = plt.subplots(figsize=style.figsize)
 
     g_ed, e_ed, ed_all_conv = _extract_ed_series(ed_ref, level)
     sparse_grid = int(ed_ref.g_values.size) <= 22
@@ -588,7 +694,7 @@ def _plot_energy_figure(
     plotted_series: list[tuple[str, np.ndarray, np.ndarray, tuple[str, object, float, str]]] = []
     plotted_runs: list[CachedRunData] = []
 
-    for idx, (label, run_res, style) in enumerate(series):
+    for idx, (label, run_res, st) in enumerate(series):
         if run_res.decoupled_max_level is not None and level > run_res.decoupled_max_level:
             continue
         gs = np.asarray(run_res.g_values, dtype=np.float64)
@@ -598,7 +704,7 @@ def _plot_energy_figure(
         segs = contiguous_valid_segments(gs, es, require_positive=False)
         if not segs:
             continue
-        color, linestyle, lw, marker = style
+        color, linestyle, lw, marker = st
         for seg_i, (sg, se) in enumerate(segs):
             if sg.size == 1:
                 ax.plot(
@@ -626,7 +732,7 @@ def _plot_energy_figure(
                     zorder=3 + idx,
                 )
             all_y_vals.extend(float(v) for v in se)
-        plotted_series.append((label, gs, es, style))
+        plotted_series.append((label, gs, es, st))
         plotted_runs.append(run_res)
 
     if not plotted_series and g_ed.size == 0:
@@ -637,33 +743,32 @@ def _plot_energy_figure(
         ed_label = "ED" if ed_all_conv else rf"ED ($g \leq {g_ed[-1]:.2f}$)"
         ax.plot(g_ed, e_ed, label=ed_label, **_ED_STYLE)
 
-    ax.set_xlabel(r"$g$", fontsize=13.0)
-    ax.set_ylabel(rf"$E_{level}$", fontsize=13.0)
+    ax.set_xlabel(r"$g$", fontsize=style.axis_label_size)
+    ax.set_ylabel(rf"$E_{level}$", fontsize=style.axis_label_size)
     ax.set_xlim(g_min, g_max)
 
     if all_y_vals:
         y_lo, y_hi = min(all_y_vals), max(all_y_vals)
         span = max(y_hi - y_lo, 0.2)
-        ax.set_ylim(y_lo - 0.07 * span, y_hi + 0.14 * span)
+        ax.set_ylim(y_lo - 0.07 * span, y_hi + 0.16 * span)
 
     ax.xaxis.set_minor_locator(AutoMinorLocator())
     ax.yaxis.set_minor_locator(AutoMinorLocator())
-    ax.tick_params(axis="both", which="major", labelsize=11.0, length=5.5, width=0.85, top=True, right=True)
-    ax.tick_params(axis="both", which="minor", length=3.0, width=0.60, top=True, right=True)
+    _style_ticks(ax, style)
     ax.grid(False)
 
+    # Frameless legend (Part A2)
     leg = ax.legend(
         loc="upper left",
-        fontsize=8.9,
-        frameon=True,
-        handlelength=2.3,
-        borderpad=0.38,
-        labelspacing=0.32,
+        fontsize=style.legend_font_size,
+        frameon=False,
+        handlelength=2.2,
+        handletextpad=0.5,
+        labelspacing=0.35,
     )
-    leg.get_frame().set_linewidth(0.65)
     leg.set_zorder(12)
 
-    # Optional single zoom inset (strictly data-driven, no artificial divergence markers)
+    # Optional zoom inset ONLY when enabled and scientifically helpful
     inset_drawn = False
     in_g_min, in_g_max = inset_g_range
     if inset_enabled and in_g_min >= g_min and in_g_max <= g_max and plotted_series:
@@ -678,9 +783,9 @@ def _plot_energy_figure(
         if len(inset_y) >= 2:
             inset_drawn = True
             ax_in = ax.inset_axes([0.55, 0.11, 0.41, 0.36])
-            ax_in.set_facecolor("#f7f7f7")
-            for idx, (_, gs, es, style) in enumerate(plotted_series):
-                color, linestyle, lw, marker = style
+            ax_in.set_facecolor("#f8f8f8")
+            for idx, (_, gs, es, st) in enumerate(plotted_series):
+                color, linestyle, lw, marker = st
                 for sg, se in contiguous_valid_segments(gs, es, require_positive=False):
                     if sg.size == 1:
                         ax_in.plot(
@@ -717,31 +822,35 @@ def _plot_energy_figure(
             ax_in.xaxis.set_minor_locator(AutoMinorLocator())
             ax_in.yaxis.set_minor_locator(AutoMinorLocator())
             ax_in.tick_params(
-                axis="both", which="major", labelsize=8.2, length=3.8, width=0.70, top=True, right=True
+                axis="both", which="major", direction="in", labelsize=8.8, length=4.0, width=0.75, top=True, right=True
             )
             ax_in.tick_params(
-                axis="both", which="minor", length=2.2, width=0.50, top=True, right=True
+                axis="both", which="minor", direction="in", length=2.2, width=0.55, top=True, right=True
             )
 
-    # Mandatory compact parameter annotation from cached metadata (Part H1 / H4)
+    # Frameless DeepCUT parameter annotation from cached metadata (Part A2 / C)
     ann_text = build_energy_annotation(
         omega,
         plotted_runs if plotted_runs else [r for _, r, _ in series],
         is_direct_comparison=is_direct_comparison,
+        latex=style.use_tex,
     )
     if inset_drawn:
-        _place_annotation_box(ax, ann_text, x=0.52, y=0.965, ha="center", va="top")
+        _place_frameless_annotation(
+            ax, ann_text, x=0.54, y=0.96, ha="center", va="top", fontsize=style.param_font_size
+        )
     else:
-        _place_annotation_box(ax, ann_text, x=0.97, y=0.045, ha="right", va="bottom")
+        _place_frameless_annotation(
+            ax, ann_text, x=0.97, y=0.05, ha="right", va="bottom", fontsize=style.param_font_size
+        )
 
     return _save_fig(fig, fig_dir, stem, figure_format=figure_format, png_dpi=png_dpi)
 
 
-def _plot_error_figure(
+def _plot_abs_error_figure(
     *,
     level: int,
     omega: float,
-    kind: str,  # "abs" or "rel"
     error_y_scale: str,  # "linear" or "log"
     series: list[tuple[str, CachedRunData, tuple[str, object, float, str]]],
     g_min: float,
@@ -751,50 +860,43 @@ def _plot_error_figure(
     stem: str,
     figure_format: str,
     png_dpi: int,
-    domain_mask: np.ndarray | None = None,
+    style: PlotStyleConfig,
     is_direct_comparison: bool = False,
 ) -> Path | None:
-    """Render a CUT-vs-ED error figure (linear default or log) without mutating stored error arrays."""
+    """Render an absolute-error figure |E_n^DeepCUT - E_n^ED| (linear default or log).
+
+    Each curve displays its own valid converged data points on the coupling grid
+    (breaking lines across failed points; never masking another order's valid points).
+    """
     scale = _validate_error_y_scale(error_y_scale)
     require_pos = scale == "log"
 
-    fig, ax = plt.subplots(figsize=_FIGSIZE)
+    fig, ax = plt.subplots(figsize=style.figsize)
 
     y_vals: list[float] = []
-    plotted_gs: list[float] = []
     plotted_xy: list[tuple[np.ndarray, np.ndarray]] = []
     plotted_runs: list[CachedRunData] = []
     any_plotted = False
 
-    n_valid_points_hint = (
-        int(np.count_nonzero(domain_mask))
-        if domain_mask is not None
-        else (int(series[0][1].g_values.size) if series else 0)
-    )
-    sparse_grid = n_valid_points_hint <= 22
+    n_grid_pts = int(series[0][1].g_values.size) if series else 0
+    sparse_grid = n_grid_pts <= 22
 
-    for idx, (label, run_res, style) in enumerate(series):
+    for idx, (label, run_res, st) in enumerate(series):
         if run_res.decoupled_max_level is not None and level > run_res.decoupled_max_level:
             continue
-        raw_err = (
-            run_res.abs_errors_by_level.get(level)
-            if kind == "abs"
-            else run_res.rel_errors_pct_by_level.get(level)
-        )
+        raw_err = run_res.abs_errors_by_level.get(level)
         if raw_err is None:
             continue
 
         gs = np.asarray(run_res.g_values, dtype=np.float64)
         filtered = apply_convergence_policy(raw_err, run_res.statuses, convergence_policy)
-        if domain_mask is not None:
-            filtered = np.where(domain_mask, filtered, np.nan)
         # Visualization-only masking: exact zeros stay in linear mode and are masked only in log mode
         segs = contiguous_valid_segments(gs, filtered, require_positive=require_pos)
         if not segs:
             continue
         any_plotted = True
         plotted_runs.append(run_res)
-        color, linestyle, lw, marker = style
+        color, linestyle, lw, marker = st
         for seg_i, (sg, sv) in enumerate(segs):
             if sg.size == 1:
                 ax.plot(
@@ -822,33 +924,18 @@ def _plot_error_figure(
                     zorder=3 + idx,
                 )
             y_vals.extend(float(v) for v in sv)
-            plotted_gs.extend(float(x) for x in sg)
             plotted_xy.append((sg, sv))
 
     if not any_plotted:
         plt.close(fig)
         return None
 
-    ax.set_xlabel(r"$g$", fontsize=13.0)
-    if kind == "abs":
-        ax.set_ylabel(rf"$|E_{level}^{{\mathrm{{CUT}}}} - E_{level}^{{\mathrm{{ED}}}}|$", fontsize=12.8)
-    else:
-        ax.set_ylabel(
-            rf"$|E_{level}^{{\mathrm{{CUT}}}} - E_{level}^{{\mathrm{{ED}}}}| / |E_{level}^{{\mathrm{{ED}}}}|\;(\%)$",
-            fontsize=12.4,
-        )
-
-    if domain_mask is not None and plotted_gs:
-        x_lo = min(g_min, min(plotted_gs))
-        x_hi = max(plotted_gs)
-        if x_hi <= x_lo:
-            x_hi = max(g_max, x_lo + 0.1)
-        else:
-            pad = 0.04 * (x_hi - x_lo)
-            x_hi = min(g_max, x_hi + pad)
-        ax.set_xlim(x_lo, x_hi)
-    else:
-        ax.set_xlim(g_min, g_max)
+    ax.set_xlabel(r"$g$", fontsize=style.axis_label_size)
+    ax.set_ylabel(
+        rf"$|E_{level}^{{\mathrm{{DeepCUT}}}} - E_{level}^{{\mathrm{{ED}}}}|$",
+        fontsize=style.axis_label_size,
+    )
+    ax.set_xlim(g_min, g_max)
 
     if scale == "log":
         ax.set_yscale("log")
@@ -875,194 +962,40 @@ def _plot_error_figure(
         ax.yaxis.set_minor_locator(AutoMinorLocator())
 
     ax.xaxis.set_minor_locator(AutoMinorLocator())
-    ax.tick_params(axis="both", which="major", labelsize=11.0, length=5.5, width=0.85, top=True, right=True)
-    ax.tick_params(axis="both", which="minor", length=3.0, width=0.60, top=True, right=True)
+    _style_ticks(ax, style)
     ax.grid(False)
 
-    # Place legend and parameter annotation in non-overlapping open corners
+    # Frameless legend & frameless annotation in non-overlapping open corners
     if scale == "log":
         leg_loc = "lower right"
         ann_preferred = ("upper left", "upper center", "lower left", "upper right")
     else:
         leg_loc = "upper left"
         ann_preferred = ("upper center", "upper right", "lower right", "lower left")
-        # For linear plots, pick the clearest region for the annotation (never colliding with upper left legend)
-        _, ax_x, ax_y, ha, va = _pick_open_corner(
-            ax, plotted_xy, log_y=False, preferred=ann_preferred
-        )
 
     leg = ax.legend(
         loc=leg_loc,
-        fontsize=8.9,
-        frameon=True,
-        handlelength=2.3,
-        borderpad=0.38,
-        labelspacing=0.32,
+        fontsize=style.legend_font_size,
+        frameon=False,
+        handlelength=2.2,
+        handletextpad=0.5,
+        labelspacing=0.35,
     )
-    leg.get_frame().set_linewidth(0.65)
     leg.set_zorder(12)
 
-    domain_scope = "common" if domain_mask is not None else "method_specific"
-    common_cnt = int(np.count_nonzero(domain_mask)) if domain_mask is not None else None
     ann_text = build_error_annotation(
         omega,
         level,
         plotted_runs,
-        domain_scope=domain_scope,
         is_direct_comparison=is_direct_comparison,
-        common_point_count=common_cnt,
-    )
-    if scale == "log":
-        _, ax_x, ax_y, ha, va = _pick_open_corner(
-            ax, plotted_xy, log_y=True, preferred=ann_preferred
-        )
-    _place_annotation_box(ax, ann_text, x=ax_x, y=ax_y, ha=ha, va=va)
-
-    return _save_fig(fig, fig_dir, stem, figure_format=figure_format, png_dpi=png_dpi)
-
-
-def _plot_error_vs_order_figure(
-    *,
-    level: int,
-    omega: float,
-    kind: str,  # "abs" or "rel"
-    error_y_scale: str,
-    runs: list[CachedRunData],
-    target_couplings: Sequence[float],
-    convergence_policy: str,
-    fig_dir: Path,
-    stem: str,
-    figure_format: str,
-    png_dpi: int,
-) -> Path | None:
-    """Render optional error-vs-perturbative-order figure at exact cached coupling values."""
-    scale = _validate_error_y_scale(error_y_scale)
-    ordered = sorted(
-        [r for r in runs if r.order is not None and (r.decoupled_max_level is None or level <= r.decoupled_max_level)],
-        key=lambda r: int(r.order or 0),
-    )
-    if len(ordered) < 2:
-        return None
-
-    g_grid = np.asarray(ordered[0].g_values, dtype=np.float64)
-    if g_grid.size == 0:
-        return None
-
-    # Match exact grid points (no interpolation!)
-    matched_indices: list[tuple[int, float]] = []
-    for g_req in target_couplings:
-        diffs = np.abs(g_grid - float(g_req))
-        best = int(np.argmin(diffs))
-        if float(diffs[best]) <= 1e-9:
-            g_val = float(g_grid[best])
-            if all(idx != best for idx, _ in matched_indices):
-                matched_indices.append((best, g_val))
-
-    if not matched_indices:
-        # Fallback to up to 3 exact positive grid points
-        pos_idxs = [i for i, gv in enumerate(g_grid) if gv > 0.0]
-        if not pos_idxs:
-            return None
-        picks = np.unique(np.linspace(0, len(pos_idxs) - 1, num=min(3, len(pos_idxs)), dtype=int))
-        matched_indices = [(pos_idxs[int(p)], float(g_grid[pos_idxs[int(p)]])) for p in picks]
-
-    fig, ax = plt.subplots(figsize=_FIGSIZE)
-    y_vals: list[float] = []
-    plotted_xy: list[tuple[np.ndarray, np.ndarray]] = []
-    any_plotted = False
-
-    for c_idx, (g_idx, g_val) in enumerate(matched_indices):
-        xs: list[float] = []
-        ys: list[float] = []
-        for r in ordered:
-            raw_err = (
-                r.abs_errors_by_level.get(level)
-                if kind == "abs"
-                else r.rel_errors_pct_by_level.get(level)
-            )
-            if raw_err is None or g_idx >= raw_err.size:
-                continue
-            filt = apply_convergence_policy(raw_err, r.statuses, convergence_policy)
-            val = float(filt[g_idx])
-            if not math.isfinite(val):
-                continue
-            if scale == "log" and val <= 0.0:
-                continue
-            xs.append(float(r.order))
-            ys.append(val)
-        if not xs:
-            continue
-        any_plotted = True
-        color, linestyle, lw, marker = _METHOD_STYLE_CYCLE[c_idx % len(_METHOD_STYLE_CYCLE)]
-        x_arr = np.asarray(xs, dtype=np.float64)
-        y_arr = np.asarray(ys, dtype=np.float64)
-        ax.plot(
-            x_arr,
-            y_arr,
-            label=rf"$g = {g_val:g}$",
-            color=color,
-            linestyle=linestyle,
-            linewidth=lw,
-            marker=marker,
-            markersize=5.2,
-            zorder=3 + c_idx,
-        )
-        y_vals.extend(ys)
-        plotted_xy.append((x_arr, y_arr))
-
-    if not any_plotted:
-        plt.close(fig)
-        return None
-
-    ax.set_xlabel("Perturbative order $O$", fontsize=13.0)
-    if kind == "abs":
-        ax.set_ylabel(rf"$|E_{level}^{{\mathrm{{CUT}}}} - E_{level}^{{\mathrm{{ED}}}}|$", fontsize=12.8)
-    else:
-        ax.set_ylabel(
-            rf"$|E_{level}^{{\mathrm{{CUT}}}} - E_{level}^{{\mathrm{{ED}}}}| / |E_{level}^{{\mathrm{{ED}}}}|\;(\%)$",
-            fontsize=12.4,
-        )
-
-    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-    if scale == "log":
-        ax.set_yscale("log")
-        y_lo, y_hi = min(y_vals), max(y_vals)
-        lo_exp = math.floor(math.log10(max(y_lo, 1e-16))) - 0.35
-        hi_exp = math.ceil(math.log10(max(y_hi, 1e-15))) + 0.55
-        if hi_exp <= lo_exp + 0.5:
-            hi_exp = lo_exp + 1.5
-        ax.set_ylim(10.0**lo_exp, 10.0**hi_exp)
-        ax.yaxis.set_major_locator(LogLocator(base=10.0, numticks=15))
-        ax.yaxis.set_minor_locator(LogLocator(base=10.0, subs=np.arange(2, 10).tolist(), numticks=100))
-        ax.yaxis.set_minor_formatter(NullFormatter())
-    else:
-        ax.set_yscale("linear")
-        y_hi = max(y_vals) if y_vals else 1.0
-        ax.set_ylim(-0.025 * max(y_hi, 1e-12), max(y_hi * 1.18, 1e-12))
-        sf = ScalarFormatter(useMathText=True)
-        sf.set_powerlimits((-2, 3))
-        ax.yaxis.set_major_formatter(sf)
-        ax.yaxis.set_minor_locator(AutoMinorLocator())
-
-    ax.tick_params(axis="both", which="major", labelsize=11.0, length=5.5, width=0.85, top=True, right=True)
-    ax.tick_params(axis="both", which="minor", length=3.0, width=0.60, top=True, right=True)
-    ax.grid(False)
-
-    leg = ax.legend(loc="upper right", fontsize=8.9, frameon=True, handlelength=2.2, borderpad=0.38)
-    leg.get_frame().set_linewidth(0.65)
-    leg.set_zorder(12)
-
-    ann_text = build_error_annotation(
-        omega,
-        level,
-        ordered,
-        domain_scope="method_specific",
-        is_direct_comparison=False,
+        latex=style.use_tex,
     )
     _, ax_x, ax_y, ha, va = _pick_open_corner(
-        ax, plotted_xy, log_y=(scale == "log"), preferred=("lower left", "upper left", "lower right")
+        ax, plotted_xy, log_y=(scale == "log"), preferred=ann_preferred
     )
-    _place_annotation_box(ax, ann_text, x=ax_x, y=ax_y, ha=ha, va=va)
+    _place_frameless_annotation(
+        ax, ann_text, x=ax_x, y=ax_y, ha=ha, va=va, fontsize=style.param_font_size
+    )
 
     return _save_fig(fig, fig_dir, stem, figure_format=figure_format, png_dpi=png_dpi)
 
@@ -1091,9 +1024,10 @@ def _plot_rod_figure(
     stem: str,
     figure_format: str,
     png_dpi: int,
+    style: PlotStyleConfig,
 ) -> Path | None:
-    """Render a journal-quality Hamiltonian ROD(ell) figure with exact y-label 'ROD'."""
-    fig, ax = plt.subplots(figsize=_FIGSIZE)
+    """Render a clean publication-quality ROD(ell) figure: no inset, frameless legend & annotation."""
+    fig, ax = plt.subplots(figsize=style.rod_figsize)
 
     has_unconverged = False
     any_plotted = False
@@ -1112,7 +1046,7 @@ def _plot_rod_figure(
                 rod_p,
                 color=color,
                 linestyle="-",
-                linewidth=1.65,
+                linewidth=1.75,
                 label=rf"$g = {traj.g:g}$",
                 zorder=3,
             )
@@ -1121,7 +1055,7 @@ def _plot_rod_figure(
                 [rod_p[-1]],
                 color=color,
                 marker="o",
-                s=20,
+                s=22,
                 edgecolors="#222222",
                 linewidths=0.45,
                 zorder=5,
@@ -1134,7 +1068,7 @@ def _plot_rod_figure(
                 rod_p,
                 color=color,
                 linestyle="--",
-                linewidth=1.85,
+                linewidth=1.9,
                 label=rf"$g = {traj.g:g}$ ({tag})",
                 zorder=4,
             )
@@ -1143,7 +1077,7 @@ def _plot_rod_figure(
                 [rod_p[-1]],
                 color=color,
                 marker="X",
-                s=42,
+                s=44,
                 edgecolors="#222222",
                 linewidths=0.55,
                 zorder=6,
@@ -1153,16 +1087,17 @@ def _plot_rod_figure(
         plt.close(fig)
         return None
 
-    ax.axhline(rod_tol, color="#333333", linestyle="--", linewidth=1.05, zorder=2)
-    exp_str = f"{rod_tol:.0e}"
+    ax.axhline(rod_tol, color="#333333", linestyle="--", linewidth=1.0, zorder=2)
+    exp_val = int(round(math.log10(rod_tol))) if rod_tol > 0 else -8
+    tol_txt = rf"$10^{{{exp_val}}}$" if math.isclose(rod_tol, 10.0**exp_val, rel_tol=1e-6) else f"{rod_tol:.0e}"
     ax.text(
         0.985,
-        rod_tol * 1.45,
-        exp_str,
+        rod_tol * 1.5,
+        tol_txt,
         transform=ax.get_yaxis_transform(),
         ha="right",
         va="bottom",
-        fontsize=8.6,
+        fontsize=style.tick_label_size - 2.0,
         color="#333333",
     )
     if has_unconverged:
@@ -1176,36 +1111,47 @@ def _plot_rod_figure(
     ax.yaxis.set_major_locator(LogLocator(base=10.0, numticks=15))
     ax.yaxis.set_minor_locator(LogLocator(base=10.0, subs=np.arange(2, 10).tolist(), numticks=100))
     ax.yaxis.set_minor_formatter(NullFormatter())
-    ax.tick_params(axis="both", which="major", labelsize=11.0, length=5.5, width=0.85, top=True, right=True)
-    ax.tick_params(axis="both", which="minor", length=3.0, width=0.60, top=True, right=True)
+    _style_ticks(ax, style)
     ax.grid(False)
 
-    ax.set_xlabel(r"$\ell$", fontsize=13.0)
-    # Exact y-axis label per Part G & H3
-    ax.set_ylabel("ROD", fontsize=13.0)
+    ax.set_xlabel(r"$\ell$", fontsize=style.axis_label_size)
+    ax.set_ylabel(r"$\mathrm{ROD}(\ell)$", fontsize=style.axis_label_size)
 
+    # Frameless legend (Part A2 & A3)
     n_curves = len(res.rod_trajectories)
     ncol = 2 if (has_unconverged or n_curves >= 8) else 1
     leg = ax.legend(
         loc="upper right",
-        bbox_to_anchor=(0.985, 0.91 if has_unconverged else 0.975),
+        bbox_to_anchor=(0.985, 0.90 if has_unconverged else 0.975),
         ncol=ncol,
-        fontsize=8.4,
-        borderpad=0.38,
-        handlelength=1.9,
+        fontsize=max(style.legend_font_size - 1.2, 8.5),
+        frameon=False,
+        handlelength=1.8,
+        handletextpad=0.45,
         columnspacing=0.85,
+        labelspacing=0.30,
     )
-    leg.get_frame().set_linewidth(0.65)
     leg.set_zorder(12)
 
-    # Compact parameter annotation in lower-left open region above rod_tol line (Part H3)
-    _place_annotation_box(
+    # Frameless parameter annotation in open lower-left or lower-right region (Part A2 & A3)
+    rod_xy = [
+        (t.ell[np.isfinite(t.ell) & np.isfinite(t.rod_weighted) & (t.rod_weighted > 0.0)],
+         t.rod_weighted[np.isfinite(t.ell) & np.isfinite(t.rod_weighted) & (t.rod_weighted > 0.0)])
+        for t in res.rod_trajectories
+    ]
+    _, ax_x, ax_y, ha, va = _pick_open_corner(
+        ax, rod_xy, log_y=True, preferred=("lower left", "lower right")
+    )
+    # Keep comfortably above the horizontal rod_tol dashed line & 10^-8 label
+    y_place = 0.145 if ha == "left" else 0.22
+    _place_frameless_annotation(
         ax,
-        build_rod_annotation(omega, res),
-        x=0.025,
-        y=0.145,
-        ha="left",
+        build_rod_annotation(omega, res, latex=style.use_tex),
+        x=ax_x,
+        y=y_place,
+        ha=ha,
         va="bottom",
+        fontsize=style.param_font_size,
     )
 
     return _save_fig(fig, fig_dir, stem, figure_format=figure_format, png_dpi=png_dpi)
@@ -1233,7 +1179,7 @@ class FigurePlan:
     figure_format: str
     png_dpi: int
     error_y_scale: str
-    error_domain_mode: str
+    use_tex: bool
     warning_threshold: int
     items: tuple[FigurePlanItem, ...]
 
@@ -1246,7 +1192,6 @@ class FigurePlan:
         counts = {
             "energy": 0,
             "error_vs_g": 0,
-            "error_vs_order": 0,
             "rod": 0,
             "direct_comparisons": 0,
         }
@@ -1267,11 +1212,11 @@ def format_figure_plan(plan: FigurePlan) -> str:
         if plan.figure_format == "png"
         else plan.figure_format.upper()
     )
+    tex_tag = "LaTeX" if plan.use_tex else "mathtext"
     lines = [
-        f"Figure generation plan ({fmt_tag}, error_y_scale={plan.error_y_scale}, error_domain={plan.error_domain_mode}):",
+        f"Figure generation plan ({fmt_tag}, {tex_tag}, error_y_scale={plan.error_y_scale}, abs-error only):",
         f"  energy             : {counts['energy']}",
         f"  error_vs_g         : {counts['error_vs_g']}",
-        f"  error_vs_order     : {counts['error_vs_order']}",
         f"  rod                : {counts['rod']}",
         f"  direct_comparisons : {counts['direct_comparisons']}",
         f"  total files        : {plan.total_files}",
@@ -1280,7 +1225,7 @@ def format_figure_plan(plan: FigurePlan) -> str:
         lines.append(
             f"  WARNING: Planned figure count ({plan.total_files}) exceeds "
             f"FIGURE_COUNT_WARNING_THRESHOLD ({plan.warning_threshold}). "
-            f"Use PLOT_SELECTION or ERROR_DOMAIN_MODE to reduce output if desired."
+            f"Use PLOT_SELECTION to reduce output if desired."
         )
     return "\n".join(lines)
 
@@ -1345,7 +1290,6 @@ def _effective_plot_selection(data: CachedBenchmarkData) -> dict[str, bool]:
     sel = {
         "energy": True,
         "error_vs_g": bool(data.generate_error_plots),
-        "error_vs_order": False,
         "rod": True,
         "direct_comparisons": True,
     }
@@ -1354,37 +1298,6 @@ def _effective_plot_selection(data: CachedBenchmarkData) -> dict[str, bool]:
             if k in sel:
                 sel[k] = bool(v)
     return sel
-
-
-def _should_emit_error_domains(
-    runs: Sequence[CachedRunData],
-    ed_ref: CachedEDData,
-    level: int,
-    convergence_policy: str,
-    error_domain_mode: str,
-) -> tuple[bool, bool, np.ndarray | None]:
-    """Decide whether to emit method-specific and/or common-domain error plots.
-
-    Returns ``(emit_method_specific, emit_common, common_mask)``.
-    """
-    eligible = [
-        r for r in runs if (r.decoupled_max_level is None) or (level <= r.decoupled_max_level)
-    ]
-    if len(eligible) < 2:
-        # Single run: method-specific IS the only domain
-        return True, False, None
-
-    common_mask, _ = compute_common_plot_mask(eligible, ed_ref, level, convergence_policy)
-    has_common = bool(np.any(common_mask))
-
-    if error_domain_mode == "common":
-        if has_common:
-            return False, True, common_mask
-        return True, False, None
-    if error_domain_mode == "method_specific":
-        return True, False, None
-    # "both"
-    return True, has_common, (common_mask if has_common else None)
 
 
 def _provenance_entry(
@@ -1396,10 +1309,7 @@ def _provenance_entry(
     runs: Sequence[CachedRunData],
     legend_labels: Sequence[str],
     level: int | None = None,
-    error_kind: str | None = None,
     error_y_scale: str | None = None,
-    domain_scope: str | None = None,
-    g_range: tuple[float, float] | None = None,
     num_grid_points: int | None = None,
 ) -> dict[str, Any]:
     uids = list(dict.fromkeys(r.source_run_uid or data.run_uid for r in runs))
@@ -1407,13 +1317,14 @@ def _provenance_entry(
     entry: dict[str, Any] = {
         "filename": filename,
         "category": category,
+        "method": "DeepCUT",
         "figure_format": figure_format,
         "omega": float(data.omega),
         "source_run_uids": uids,
         "source_config_fingerprints": fps,
         "coupling_grid": {
-            "g_min": float(g_range[0]) if g_range is not None else float(data.g_min),
-            "g_max": float(g_range[1]) if g_range is not None else float(data.g_max),
+            "g_min": float(data.g_min),
+            "g_max": float(data.g_max),
             "num_points": int(num_grid_points)
             if num_grid_points is not None
             else int(data.ed_reference.g_values.size),
@@ -1423,8 +1334,13 @@ def _provenance_entry(
                 "run_id": r.run_id,
                 "legend_label": lbl,
                 "generator": r.generator_name,
-                "truncation": r.truncation_name,
-                "order": r.order,
+                "truncation": (
+                    f"DeepCUTOrder(order={r.order})"
+                    if (r.truncation_type in _DEEPCUT_ORDER_TYPES and r.order is not None)
+                    else r.truncation_name
+                ),
+                "deepcut_order": r.order,
+                "variant": "O_max-pruned DeepCUT" if (r.omax_info or {}).get("enabled") else "Full-basis DeepCUT",
                 "omax": dict(r.omax_info),
             }
             for r, lbl in zip(runs, legend_labels)
@@ -1432,17 +1348,14 @@ def _provenance_entry(
     }
     if level is not None:
         entry["energy_level"] = int(level)
-    if error_kind is not None:
-        entry["error_kind"] = error_kind
     if error_y_scale is not None:
+        entry["error_kind"] = "abs"
         entry["error_y_scale"] = error_y_scale
-    if domain_scope is not None:
-        entry["domain_scope"] = domain_scope
     return entry
 
 
 class BenchmarkPlotter:
-    """Generates user-selected, journal-quality figures strictly from cached numerical results."""
+    """Generates publication-quality DeepCUT figures strictly from cached numerical results."""
 
     def _coerce_data(self, data_or_result: Any) -> CachedBenchmarkData:
         if isinstance(data_or_result, CachedBenchmarkData):
@@ -1454,17 +1367,20 @@ class BenchmarkPlotter:
             f"got {type(data_or_result).__name__}."
         )
 
+    def _resolve_style(self, data: CachedBenchmarkData) -> PlotStyleConfig:
+        return PlotStyleConfig.from_mapping(data.plot_style, use_tex=data.use_tex)
+
     def plan_figures(self, data_or_result: Any) -> FigurePlan:
         """Compute the exact list and category counts of figures that ``plot_all`` will produce."""
         data = self._coerce_data(data_or_result)
         fmt, dpi = _validate_plot_format_args(data.figure_format, data.png_dpi)
         scale = _validate_error_y_scale(data.error_y_scale)
-        domain_mode = _validate_error_domain_mode(data.error_domain_mode)
+        style = self._resolve_style(data)
         sel = _effective_plot_selection(data)
 
         items: list[FigurePlanItem] = []
 
-        # 1. Primary sweep figures
+        # 1. Primary sweep energy & absolute error figures
         primary_runs = _primary_runs_for_plot(data)
         if primary_runs:
             for level in data.energy_levels:
@@ -1476,54 +1392,20 @@ class BenchmarkPlotter:
                 if sel["energy"]:
                     stem = f"E{level}_vs_g"
                     items.append(
-                        FigurePlanItem("energy", stem, f"{stem}.{fmt}", f"Primary energy E_{level}(g)")
+                        FigurePlanItem("energy", stem, f"{stem}.{fmt}", f"DeepCUT energy E_{level}(g)")
                     )
                 if sel["error_vs_g"]:
-                    emit_ms, emit_cm, _ = _should_emit_error_domains(
-                        primary_runs, data.ed_reference, level, data.convergence_policy, domain_mode
+                    stem = f"E{level}_abs_error_vs_g"
+                    items.append(
+                        FigurePlanItem(
+                            "error_vs_g",
+                            stem,
+                            f"{stem}.{fmt}",
+                            f"DeepCUT absolute error |E_{level}^DeepCUT - E_{level}^ED|",
+                        )
                     )
-                    if emit_ms:
-                        for kind in ("abs", "rel"):
-                            stem = f"E{level}_{kind}_error_vs_g"
-                            items.append(
-                                FigurePlanItem(
-                                    "error_vs_g",
-                                    stem,
-                                    f"{stem}.{fmt}",
-                                    f"Primary E_{level} {kind} error (method-specific)",
-                                )
-                            )
-                    if emit_cm:
-                        for kind in ("abs", "rel"):
-                            stem = f"E{level}_common_domain_{kind}_error_vs_g"
-                            items.append(
-                                FigurePlanItem(
-                                    "error_vs_g",
-                                    stem,
-                                    f"{stem}.{fmt}",
-                                    f"Primary E_{level} {kind} error (common domain)",
-                                )
-                            )
-                if sel["error_vs_order"]:
-                    ordered_lvl = [
-                        r
-                        for r in primary_runs
-                        if r.order is not None
-                        and (r.decoupled_max_level is None or level <= r.decoupled_max_level)
-                    ]
-                    if len(ordered_lvl) >= 2:
-                        for kind in ("abs", "rel"):
-                            stem = f"E{level}_{kind}_error_vs_order"
-                            items.append(
-                                FigurePlanItem(
-                                    "error_vs_order",
-                                    stem,
-                                    f"{stem}.{fmt}",
-                                    f"Primary E_{level} {kind} error vs order",
-                                )
-                            )
 
-        # 2. Direct comparisons (deduplicated)
+        # 2. Direct comparisons (deduplicated; energy + absolute error only)
         if sel["direct_comparisons"]:
             for dc in _resolve_direct_comparisons(data):
                 cmp_runs = [data.run_results[m] for m in dc.members]
@@ -1545,33 +1427,17 @@ class BenchmarkPlotter:
                         )
                     )
                     if sel["error_vs_g"] or data.generate_error_plots:
-                        emit_ms, emit_cm, _ = _should_emit_error_domains(
-                            eligible, data.ed_reference, level, data.convergence_policy, domain_mode
+                        stem_err = f"E{level}_compare_{dc.name}_abs_error"
+                        items.append(
+                            FigurePlanItem(
+                                "direct_comparisons",
+                                stem_err,
+                                f"{stem_err}.{fmt}",
+                                f"Direct comparison '{dc.name}' E_{level} absolute error",
+                            )
                         )
-                        if emit_ms:
-                            for kind in ("abs", "rel"):
-                                stem_err = f"E{level}_compare_{dc.name}_{kind}_error"
-                                items.append(
-                                    FigurePlanItem(
-                                        "direct_comparisons",
-                                        stem_err,
-                                        f"{stem_err}.{fmt}",
-                                        f"Direct comparison '{dc.name}' E_{level} {kind} error",
-                                    )
-                                )
-                        if emit_cm:
-                            for kind in ("abs", "rel"):
-                                stem_err = f"E{level}_compare_{dc.name}_common_domain_{kind}_error"
-                                items.append(
-                                    FigurePlanItem(
-                                        "direct_comparisons",
-                                        stem_err,
-                                        f"{stem_err}.{fmt}",
-                                        f"Direct comparison '{dc.name}' E_{level} {kind} error (common domain)",
-                                    )
-                                )
 
-        # 3. ROD figures
+        # 3. ROD figures (no inset)
         if sel["rod"]:
             for run_id, res in data.run_results.items():
                 if not res.rod_trajectories:
@@ -1585,7 +1451,7 @@ class BenchmarkPlotter:
             figure_format=fmt,
             png_dpi=dpi,
             error_y_scale=scale,
-            error_domain_mode=domain_mode,
+            use_tex=style.use_tex,
             warning_threshold=int(data.figure_count_warning_threshold),
             items=tuple(items),
         )
@@ -1601,7 +1467,7 @@ class BenchmarkPlotter:
         data = self._coerce_data(data_or_result)
         fmt, dpi = _validate_plot_format_args(data.figure_format, data.png_dpi)
         scale = _validate_error_y_scale(data.error_y_scale)
-        domain_mode = _validate_error_domain_mode(data.error_domain_mode)
+        style = self._resolve_style(data)
         sel = _effective_plot_selection(data)
 
         plan = self.plan_figures(data)
@@ -1609,37 +1475,43 @@ class BenchmarkPlotter:
             warnings.warn(
                 f"Generating {plan.total_files} {fmt.upper()} figures exceeds "
                 f"FIGURE_COUNT_WARNING_THRESHOLD={plan.warning_threshold}. "
-                f"Adjust PLOT_SELECTION or ERROR_DOMAIN_MODE to reduce output.",
+                f"Adjust PLOT_SELECTION to reduce output.",
                 UserWarning,
                 stacklevel=2,
             )
 
-        _configure_matplotlib()
+        _configure_matplotlib(style)
         fig_dir = data.figures_dir
         fig_dir.mkdir(parents=True, exist_ok=True)
         saved: list[Path] = []
         fig_records: list[dict[str, Any]] = []
 
         # --------------------------------------------------------------
-        # 1. Primary sweep energy, error_vs_g, and optional error_vs_order
+        # 1. Primary DeepCUT sweep energy & absolute error figures
         # --------------------------------------------------------------
         primary_runs = _primary_runs_for_plot(data)
         if primary_runs:
-            prim_labels = _deduplicate_legend_labels(primary_runs, for_primary_sweep=True)
+            prim_labels_plot = _deduplicate_legend_labels(
+                primary_runs, for_primary_sweep=True, latex=style.use_tex
+            )
+            prim_labels_plain = _deduplicate_legend_labels(
+                primary_runs, for_primary_sweep=True, latex=False
+            )
             series_main = [
                 (lbl, r, _order_style(r.order, idx))
-                for idx, (lbl, r) in enumerate(zip(prim_labels, primary_runs))
+                for idx, (lbl, r) in enumerate(zip(prim_labels_plot, primary_runs))
             ]
             for level in data.energy_levels:
-                eligible_prim = [
-                    (lbl, r, st)
-                    for lbl, r, st in series_main
+                eligible_pairs = [
+                    (series_main[i], prim_labels_plain[i])
+                    for i, r in enumerate(primary_runs)
                     if r.decoupled_max_level is None or level <= r.decoupled_max_level
                 ]
-                if not eligible_prim:
+                if not eligible_pairs:
                     continue
+                eligible_prim = [p[0] for p in eligible_pairs]
                 e_runs = [r for _, r, _ in eligible_prim]
-                e_lbls = [lbl for lbl, _, _ in eligible_prim]
+                e_lbls_plain = [p[1] for p in eligible_pairs]
 
                 if sel["energy"]:
                     out = _plot_energy_figure(
@@ -1656,6 +1528,7 @@ class BenchmarkPlotter:
                         stem=f"E{level}_vs_g",
                         figure_format=fmt,
                         png_dpi=dpi,
+                        style=style,
                         is_direct_comparison=False,
                     )
                     if out is not None:
@@ -1667,141 +1540,69 @@ class BenchmarkPlotter:
                                 figure_format=fmt,
                                 data=data,
                                 runs=e_runs,
-                                legend_labels=e_lbls,
+                                legend_labels=e_lbls_plain,
                                 level=level,
                             )
                         )
 
                 if sel["error_vs_g"]:
-                    emit_ms, emit_cm, common_mask = _should_emit_error_domains(
-                        e_runs, data.ed_reference, level, data.convergence_policy, domain_mode
+                    out = _plot_abs_error_figure(
+                        level=level,
+                        omega=data.omega,
+                        error_y_scale=scale,
+                        series=eligible_prim,
+                        g_min=data.g_min,
+                        g_max=data.g_max,
+                        convergence_policy=data.convergence_policy,
+                        fig_dir=fig_dir,
+                        stem=f"E{level}_abs_error_vs_g",
+                        figure_format=fmt,
+                        png_dpi=dpi,
+                        style=style,
+                        is_direct_comparison=False,
                     )
-                    if emit_ms:
-                        for kind in ("abs", "rel"):
-                            out = _plot_error_figure(
-                                level=level,
-                                omega=data.omega,
-                                kind=kind,
-                                error_y_scale=scale,
-                                series=eligible_prim,
-                                g_min=data.g_min,
-                                g_max=data.g_max,
-                                convergence_policy=data.convergence_policy,
-                                fig_dir=fig_dir,
-                                stem=f"E{level}_{kind}_error_vs_g",
+                    if out is not None:
+                        saved.append(out)
+                        fig_records.append(
+                            _provenance_entry(
+                                filename=out.name,
+                                category="error_vs_g",
                                 figure_format=fmt,
-                                png_dpi=dpi,
-                                domain_mask=None,
-                                is_direct_comparison=False,
-                            )
-                            if out is not None:
-                                saved.append(out)
-                                fig_records.append(
-                                    _provenance_entry(
-                                        filename=out.name,
-                                        category="error_vs_g",
-                                        figure_format=fmt,
-                                        data=data,
-                                        runs=e_runs,
-                                        legend_labels=e_lbls,
-                                        level=level,
-                                        error_kind=kind,
-                                        error_y_scale=scale,
-                                        domain_scope="method_specific",
-                                    )
-                                )
-                    if emit_cm and common_mask is not None:
-                        cm_gs = data.ed_reference.g_values[common_mask]
-                        cm_range = (float(cm_gs[0]), float(cm_gs[-1])) if cm_gs.size > 0 else None
-                        for kind in ("abs", "rel"):
-                            out = _plot_error_figure(
+                                data=data,
+                                runs=e_runs,
+                                legend_labels=e_lbls_plain,
                                 level=level,
-                                omega=data.omega,
-                                kind=kind,
                                 error_y_scale=scale,
-                                series=eligible_prim,
-                                g_min=data.g_min,
-                                g_max=data.g_max,
-                                convergence_policy=data.convergence_policy,
-                                fig_dir=fig_dir,
-                                stem=f"E{level}_common_domain_{kind}_error_vs_g",
-                                figure_format=fmt,
-                                png_dpi=dpi,
-                                domain_mask=common_mask,
-                                is_direct_comparison=False,
                             )
-                            if out is not None:
-                                saved.append(out)
-                                fig_records.append(
-                                    _provenance_entry(
-                                        filename=out.name,
-                                        category="error_vs_g",
-                                        figure_format=fmt,
-                                        data=data,
-                                        runs=e_runs,
-                                        legend_labels=e_lbls,
-                                        level=level,
-                                        error_kind=kind,
-                                        error_y_scale=scale,
-                                        domain_scope="common",
-                                        g_range=cm_range,
-                                        num_grid_points=int(cm_gs.size),
-                                    )
-                                )
-
-                if sel["error_vs_order"]:
-                    for kind in ("abs", "rel"):
-                        out = _plot_error_vs_order_figure(
-                            level=level,
-                            omega=data.omega,
-                            kind=kind,
-                            error_y_scale=scale,
-                            runs=e_runs,
-                            target_couplings=data.error_vs_order_couplings,
-                            convergence_policy=data.convergence_policy,
-                            fig_dir=fig_dir,
-                            stem=f"E{level}_{kind}_error_vs_order",
-                            figure_format=fmt,
-                            png_dpi=dpi,
                         )
-                        if out is not None:
-                            saved.append(out)
-                            fig_records.append(
-                                _provenance_entry(
-                                    filename=out.name,
-                                    category="error_vs_order",
-                                    figure_format=fmt,
-                                    data=data,
-                                    runs=e_runs,
-                                    legend_labels=e_lbls,
-                                    level=level,
-                                    error_kind=kind,
-                                    error_y_scale=scale,
-                                    domain_scope="method_specific",
-                                )
-                            )
 
         # --------------------------------------------------------------
-        # 2. Deduplicated Direct Comparisons (energy + error)
+        # 2. Deduplicated Direct Comparisons (energy + absolute error)
         # --------------------------------------------------------------
         if sel["direct_comparisons"]:
             for dc in _resolve_direct_comparisons(data):
                 cmp_runs = [data.run_results[m] for m in dc.members]
-                cmp_labels = _deduplicate_legend_labels(cmp_runs, for_primary_sweep=False)
+                cmp_labels_plot = _deduplicate_legend_labels(
+                    cmp_runs, for_primary_sweep=False, latex=style.use_tex
+                )
+                cmp_labels_plain = _deduplicate_legend_labels(
+                    cmp_runs, for_primary_sweep=False, latex=False
+                )
                 cmp_styles = {
                     r.run_id: _METHOD_STYLE_CYCLE[idx % len(_METHOD_STYLE_CYCLE)]
                     for idx, r in enumerate(cmp_runs)
                 }
                 for level in data.energy_levels:
-                    eligible_cmp = [
-                        (lbl, r, cmp_styles[r.run_id])
-                        for lbl, r in zip(cmp_labels, cmp_runs)
+                    eligible_pairs = [
+                        ((cmp_labels_plot[i], r, cmp_styles[r.run_id]), cmp_labels_plain[i])
+                        for i, r in enumerate(cmp_runs)
                         if r.decoupled_max_level is None or level <= r.decoupled_max_level
                     ]
-                    if not eligible_cmp:
+                    if not eligible_pairs:
                         continue
+                    eligible_cmp = [p[0] for p in eligible_pairs]
                     c_runs = [r for _, r, _ in eligible_cmp]
-                    c_lbls = [lbl for lbl, _, _ in eligible_cmp]
+                    c_lbls_plain = [p[1] for p in eligible_pairs]
 
                     out_e = _plot_energy_figure(
                         level=level,
@@ -1817,6 +1618,7 @@ class BenchmarkPlotter:
                         stem=f"E{level}_compare_{dc.name}",
                         figure_format=fmt,
                         png_dpi=dpi,
+                        style=style,
                         is_direct_comparison=True,
                     )
                     if out_e is not None:
@@ -1828,89 +1630,41 @@ class BenchmarkPlotter:
                                 figure_format=fmt,
                                 data=data,
                                 runs=c_runs,
-                                legend_labels=c_lbls,
+                                legend_labels=c_lbls_plain,
                                 level=level,
                             )
                         )
 
                     if sel["error_vs_g"] or data.generate_error_plots:
-                        emit_ms, emit_cm, grp_common = _should_emit_error_domains(
-                            c_runs, data.ed_reference, level, data.convergence_policy, domain_mode
+                        out_err = _plot_abs_error_figure(
+                            level=level,
+                            omega=data.omega,
+                            error_y_scale=scale,
+                            series=eligible_cmp,
+                            g_min=data.g_min,
+                            g_max=data.g_max,
+                            convergence_policy=data.convergence_policy,
+                            fig_dir=fig_dir,
+                            stem=f"E{level}_compare_{dc.name}_abs_error",
+                            figure_format=fmt,
+                            png_dpi=dpi,
+                            style=style,
+                            is_direct_comparison=True,
                         )
-                        if emit_ms:
-                            for kind in ("abs", "rel"):
-                                out_err = _plot_error_figure(
-                                    level=level,
-                                    omega=data.omega,
-                                    kind=kind,
-                                    error_y_scale=scale,
-                                    series=eligible_cmp,
-                                    g_min=data.g_min,
-                                    g_max=data.g_max,
-                                    convergence_policy=data.convergence_policy,
-                                    fig_dir=fig_dir,
-                                    stem=f"E{level}_compare_{dc.name}_{kind}_error",
+                        if out_err is not None:
+                            saved.append(out_err)
+                            fig_records.append(
+                                _provenance_entry(
+                                    filename=out_err.name,
+                                    category="direct_comparisons",
                                     figure_format=fmt,
-                                    png_dpi=dpi,
-                                    domain_mask=None,
-                                    is_direct_comparison=True,
+                                    data=data,
+                                    runs=c_runs,
+                                    legend_labels=c_lbls_plain,
+                                    level=level,
+                                    error_y_scale=scale,
                                 )
-                                if out_err is not None:
-                                    saved.append(out_err)
-                                    fig_records.append(
-                                        _provenance_entry(
-                                            filename=out_err.name,
-                                            category="direct_comparisons",
-                                            figure_format=fmt,
-                                            data=data,
-                                            runs=c_runs,
-                                            legend_labels=c_lbls,
-                                            level=level,
-                                            error_kind=kind,
-                                            error_y_scale=scale,
-                                            domain_scope="method_specific",
-                                        )
-                                    )
-                        if emit_cm and grp_common is not None:
-                            cm_gs = data.ed_reference.g_values[grp_common]
-                            cm_range = (
-                                (float(cm_gs[0]), float(cm_gs[-1])) if cm_gs.size > 0 else None
                             )
-                            for kind in ("abs", "rel"):
-                                out_err = _plot_error_figure(
-                                    level=level,
-                                    omega=data.omega,
-                                    kind=kind,
-                                    error_y_scale=scale,
-                                    series=eligible_cmp,
-                                    g_min=data.g_min,
-                                    g_max=data.g_max,
-                                    convergence_policy=data.convergence_policy,
-                                    fig_dir=fig_dir,
-                                    stem=f"E{level}_compare_{dc.name}_common_domain_{kind}_error",
-                                    figure_format=fmt,
-                                    png_dpi=dpi,
-                                    domain_mask=grp_common,
-                                    is_direct_comparison=True,
-                                )
-                                if out_err is not None:
-                                    saved.append(out_err)
-                                    fig_records.append(
-                                        _provenance_entry(
-                                            filename=out_err.name,
-                                            category="direct_comparisons",
-                                            figure_format=fmt,
-                                            data=data,
-                                            runs=c_runs,
-                                            legend_labels=c_lbls,
-                                            level=level,
-                                            error_kind=kind,
-                                            error_y_scale=scale,
-                                            domain_scope="common",
-                                            g_range=cm_range,
-                                            num_grid_points=int(cm_gs.size),
-                                        )
-                                    )
 
         # --------------------------------------------------------------
         # 3. Independent Hamiltonian ROD figures per configured run
@@ -1928,6 +1682,7 @@ class BenchmarkPlotter:
                     stem=f"ROD_{run_id}_vs_ell",
                     figure_format=fmt,
                     png_dpi=dpi,
+                    style=style,
                 )
                 if out_rod is not None:
                     saved.append(out_rod)
@@ -1938,22 +1693,23 @@ class BenchmarkPlotter:
                             figure_format=fmt,
                             data=data,
                             runs=[res],
-                            legend_labels=[format_method_legend_label(res)],
+                            legend_labels=[format_method_legend_label(res, latex=False)],
                             num_grid_points=len(res.rod_trajectories),
                         )
                     )
 
         # --------------------------------------------------------------
-        # 4. Write figure provenance metadata inside figures_dir (Part H5)
+        # 4. Write figure provenance metadata inside figures_dir
         # --------------------------------------------------------------
         meta_payload: dict[str, Any] = {
             "output_name": data.output_name,
+            "method": "DeepCUT",
             "source_run_uid": data.run_uid,
             "source_config_fingerprint": data.config_fingerprint,
             "figure_format": fmt,
             "png_dpi": dpi if fmt == "png" else None,
+            "use_tex": style.use_tex,
             "error_y_scale": scale,
-            "error_domain_mode": domain_mode,
             "convergence_policy": data.convergence_policy,
             "plot_selection": dict(sel),
             "planned_counts_by_category": plan.counts_by_category,
@@ -1965,7 +1721,6 @@ class BenchmarkPlotter:
         )
 
         # Optionally update manifest["figure_generation"] ONLY when explicitly enabled
-        # (never modifies benchmark_results.npz, cache_metadata.json, config.json, or scientific descriptors).
         manifest_path = data.results_dir / "manifest.json"
         if update_manifest and manifest_path.exists():
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1973,8 +1728,8 @@ class BenchmarkPlotter:
                 "status": "completed",
                 "figure_format": fmt,
                 "png_dpi": dpi if fmt == "png" else None,
+                "use_tex": style.use_tex,
                 "error_y_scale": scale,
-                "error_domain_mode": domain_mode,
                 "convergence_policy": data.convergence_policy,
                 "plot_selection": dict(sel),
                 "num_files": len(saved),

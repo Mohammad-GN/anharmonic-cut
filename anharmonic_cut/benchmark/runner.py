@@ -235,8 +235,8 @@ def export_equations_txt(
         f"Generator                 : {system.generator_name}",
         f"Generator params          : {run.generator_params}",
         f"Truncation scheme         : {system.truncation_name}",
-        f"Perturbative order        : {run.order if run.order is not None else 'non-perturbative'}",
-        f"Variant                   : {run.variant}",
+        f"DeepCUT order             : {run.order if run.order is not None else 'non-order-based'}",
+        f"Variant                   : {'O_max-pruned DeepCUT' if run.omax.enabled else 'Full-basis DeepCUT'} ({run.variant})",
         f"Symmetry convention       : {system.symmetry_name}",
         f"ROD convention            : {rod_convention.value}",
         f"Equation structure        : {eq_form}",
@@ -772,10 +772,10 @@ class BenchmarkResult:
             error_y_scale=cfg.error_y_scale,
             figure_format=cfg.figure_format,
             png_dpi=cfg.png_dpi,
+            use_tex=cfg.use_tex,
+            plot_style=dict(cfg.plot_style),
             plot_selection=dict(cfg.plot_selection),
-            error_domain_mode=cfg.error_domain_mode,
             figure_count_warning_threshold=cfg.figure_count_warning_threshold,
-            error_vs_order_couplings=cfg.error_vs_order_couplings,
             direct_comparisons=tuple(
                 CachedDirectComparison(name=dc.name, members=dc.members)
                 for dc in cfg.direct_comparisons
@@ -791,6 +791,7 @@ class BenchmarkResult:
                 },
                 "numerical_settings": {
                     "integrator": cfg.integrator_type,
+                    "computational_backend": cfg.computational_backend,
                     "symmetry": cfg.symmetry_name,
                     "l_start": cfg.energy_flow_config.l_start,
                     "l_max": cfg.energy_flow_config.l_max,

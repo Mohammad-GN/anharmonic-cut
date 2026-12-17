@@ -1,0 +1,329 @@
+{
+  "schema_version": "1.0",
+  "output_name": "final_results",
+  "run_uid": "final_results_20261217T084820_184929da",
+  "created_utc": "2026-12-17T08:48:20.487631+00:00",
+  "config_fingerprint": "184929da554b6f25f65ef02bcaae566c36bb11ca9efe3240f8ed646310cb9b0e",
+  "convergence_policy": "stop_after_first_failure",
+  "error_definitions": {
+    "abs_error": "|E_n^CUT(g) - E_n^ED(g)|",
+    "rel_error_pct": "(|E_n^CUT(g) - E_n^ED(g)| / |E_n^ED(g)|) * 100%",
+    "method_specific_vs_common_domain": "Per-run statistics under 'runs' cover each method's own valid coupling domain and must not be used directly as an accuracy ranking when methods converge on different coupling domains. Fair cross-method accuracy comparisons are reported strictly on the shared valid coupling intersection under 'common_domain_comparisons'.",
+    "note": "CUT truncation error relative to ED is tracked separately from ED finite-basis cutoff uncertainty, ODE integration tolerance error, and final residual off-diagonality (ROD)."
+  },
+  "ed_reference": {
+    "omega": 1.0,
+    "cutoffs_tested": [
+      20,
+      40,
+      60,
+      80,
+      100,
+      120
+    ],
+    "max_cutoff": 120,
+    "tol": 1e-10,
+    "total_points": 401,
+    "converged_count": 401,
+    "unconverged_count": 0,
+    "unconverged_couplings": [],
+    "max_cutoff_uncertainty_by_level": {
+      "0": 1.9876100765259253e-11,
+      "1": 9.926059973963675e-11
+    },
+    "selected_N_basis_counts": {
+      "40": 6,
+      "60": 38,
+      "80": 99,
+      "100": 186,
+      "120": 72
+    }
+  },
+  "runs": {
+    "MKU_O2": {
+      "run_id": "MKU_O2",
+      "display_label": "Order 2",
+      "generator": "MKU",
+      "generator_stability": "stable",
+      "truncation": "DeepCUTOrder(order=2)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "full",
+      "order": 2,
+      "omax": {
+        "enabled": false
+      },
+      "symbolic_stats": {
+        "num_operators": 9,
+        "num_raw_constants": 36,
+        "num_combined_terms": 27,
+        "build_time_seconds": 0.012974,
+        "integration_time_seconds": 32.203203
+      },
+      "convergence": {
+        "total_couplings": 401,
+        "converged_count": 391,
+        "failed_count": 10,
+        "convergence_fraction": 0.9750623441396509,
+        "status_counts": {
+          "converged": 391,
+          "diverged": 10
+        },
+        "first_unsuccessful_g": 3.91,
+        "last_converged_g": 3.9,
+        "has_disconnected_convergence": false
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 391,
+          "failed_points": 10,
+          "convergence_fraction": 0.9750623441396509,
+          "max_abs_error": 0.23599664938800802,
+          "rms_abs_error": 0.10604995896652396,
+          "max_rel_error_pct": 20.690699013129997,
+          "mean_rel_error_pct": 7.712885863369524,
+          "max_final_rod_weighted_among_converged": 9.993852308219566e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 1.9876100765259253e-11,
+          "ed_max_n_basis_on_common_points": 120
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 391,
+          "failed_points": 10,
+          "convergence_fraction": 0.9750623441396509,
+          "max_abs_error": 0.2812676420441167,
+          "rms_abs_error": 0.09359793606128065,
+          "max_rel_error_pct": 7.046743135338924,
+          "mean_rel_error_pct": 2.379987632385011,
+          "max_final_rod_weighted_among_converged": 9.993852308219566e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 9.926059973963675e-11,
+          "ed_max_n_basis_on_common_points": 120
+        }
+      }
+    },
+    "MKU_O3": {
+      "run_id": "MKU_O3",
+      "display_label": "Order 3",
+      "generator": "MKU",
+      "generator_stability": "stable",
+      "truncation": "DeepCUTOrder(order=3)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "full",
+      "order": 3,
+      "omax": {
+        "enabled": false
+      },
+      "symbolic_stats": {
+        "num_operators": 12,
+        "num_raw_constants": 94,
+        "num_combined_terms": 59,
+        "build_time_seconds": 0.014949,
+        "integration_time_seconds": 31.289804
+      },
+      "convergence": {
+        "total_couplings": 401,
+        "converged_count": 401,
+        "failed_count": 0,
+        "convergence_fraction": 1.0,
+        "status_counts": {
+          "converged": 401
+        },
+        "first_unsuccessful_g": null,
+        "last_converged_g": 4.0,
+        "has_disconnected_convergence": false
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 401,
+          "failed_points": 0,
+          "convergence_fraction": 1.0,
+          "max_abs_error": 0.03165008007568848,
+          "rms_abs_error": 0.013521748156924916,
+          "max_rel_error_pct": 2.755082303329016,
+          "mean_rel_error_pct": 0.9255698538131135,
+          "max_final_rod_weighted_among_converged": 9.971176671832401e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 1.9876100765259253e-11,
+          "ed_max_n_basis_on_common_points": 120
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 401,
+          "failed_points": 0,
+          "convergence_fraction": 1.0,
+          "max_abs_error": 0.5923744254611139,
+          "rms_abs_error": 0.28157128395954945,
+          "max_rel_error_pct": 14.729945366589718,
+          "mean_rel_error_pct": 5.956187345645346,
+          "max_final_rod_weighted_among_converged": 9.971176671832401e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 9.926059973963675e-11,
+          "ed_max_n_basis_on_common_points": 120
+        }
+      }
+    },
+    "MKU_O4": {
+      "run_id": "MKU_O4",
+      "display_label": "Order 4",
+      "generator": "MKU",
+      "generator_stability": "stable",
+      "truncation": "DeepCUTOrder(order=4)",
+      "truncation_stability": "stable",
+      "is_experimental": false,
+      "variant": "full",
+      "order": 4,
+      "omax": {
+        "enabled": false
+      },
+      "symbolic_stats": {
+        "num_operators": 15,
+        "num_raw_constants": 178,
+        "num_combined_terms": 111,
+        "build_time_seconds": 0.02768,
+        "integration_time_seconds": 41.606875
+      },
+      "convergence": {
+        "total_couplings": 401,
+        "converged_count": 133,
+        "failed_count": 268,
+        "convergence_fraction": 0.3316708229426434,
+        "status_counts": {
+          "converged": 133,
+          "diverged": 268
+        },
+        "first_unsuccessful_g": 1.33,
+        "last_converged_g": 1.32,
+        "has_disconnected_convergence": false
+      },
+      "levels": {
+        "0": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 133,
+          "failed_points": 268,
+          "convergence_fraction": 0.3316708229426434,
+          "max_abs_error": 0.003574841084363123,
+          "rms_abs_error": 0.0012351116043063887,
+          "max_rel_error_pct": 0.416811331156366,
+          "mean_rel_error_pct": 0.09386439074904737,
+          "max_final_rod_weighted_among_converged": 9.988628325462624e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 9.83846337732075e-12,
+          "ed_max_n_basis_on_common_points": 80
+        },
+        "1": {
+          "domain_scope": "method_specific",
+          "supported": true,
+          "valid_common_points_with_ed": 133,
+          "failed_points": 268,
+          "convergence_fraction": 0.3316708229426434,
+          "max_abs_error": 0.045279273586516844,
+          "rms_abs_error": 0.013908617946061252,
+          "max_rel_error_pct": 1.5393034748986654,
+          "mean_rel_error_pct": 0.30824555612802057,
+          "max_final_rod_weighted_among_converged": 9.988628325462624e-09,
+          "ed_max_cutoff_uncertainty_on_common_points": 9.080780571935065e-11,
+          "ed_max_n_basis_on_common_points": 80
+        }
+      }
+    }
+  },
+  "common_domain_comparisons": {
+    "primary_sweep": {
+      "0": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O2",
+          "MKU_O3",
+          "MKU_O4"
+        ],
+        "total_grid_points": 401,
+        "common_point_count": 133,
+        "common_g_min": 0.0,
+        "common_g_max": 1.32,
+        "is_contiguous": true,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 9.83846337732075e-12,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O2": {
+            "display_label": "Order 2",
+            "method_specific_valid_points": 391,
+            "common_domain_points": 133,
+            "max_abs_error": 0.029647301173825857,
+            "rms_abs_error": 0.013084436965568127,
+            "max_rel_error_pct": 3.456749761970907,
+            "mean_rel_error_pct": 1.1734161507162715
+          },
+          "MKU_O3": {
+            "display_label": "Order 3",
+            "method_specific_valid_points": 401,
+            "common_domain_points": 133,
+            "max_abs_error": 0.0025946851779874436,
+            "rms_abs_error": 0.0011604104399048226,
+            "max_rel_error_pct": 0.3025293033861707,
+            "mean_rel_error_pct": 0.10904116119361634
+          },
+          "MKU_O4": {
+            "display_label": "Order 4",
+            "method_specific_valid_points": 133,
+            "common_domain_points": 133,
+            "max_abs_error": 0.003574841084363123,
+            "rms_abs_error": 0.0012351116043063887,
+            "max_rel_error_pct": 0.416811331156366,
+            "mean_rel_error_pct": 0.09386439074904737
+          }
+        }
+      },
+      "1": {
+        "domain_scope": "common_domain",
+        "compared_run_ids": [
+          "MKU_O2",
+          "MKU_O3",
+          "MKU_O4"
+        ],
+        "total_grid_points": 401,
+        "common_point_count": 133,
+        "common_g_min": 0.0,
+        "common_g_max": 1.32,
+        "is_contiguous": true,
+        "domains_differ_across_methods": true,
+        "ed_max_cutoff_uncertainty_on_common_domain": 9.080780571935065e-11,
+        "ed_max_n_basis_on_common_domain": 80,
+        "methods": {
+          "MKU_O2": {
+            "display_label": "Order 2",
+            "method_specific_valid_points": 391,
+            "common_domain_points": 133,
+            "max_abs_error": 0.0976978498551424,
+            "rms_abs_error": 0.05709577892939971,
+            "max_rel_error_pct": 3.3213129951124167,
+            "mean_rel_error_pct": 1.7946761147452674
+          },
+          "MKU_O3": {
+            "display_label": "Order 3",
+            "method_specific_valid_points": 401,
+            "common_domain_points": 133,
+            "max_abs_error": 0.08071411494942504,
+            "rms_abs_error": 0.03640800513518216,
+            "max_rel_error_pct": 2.743937960436212,
+            "mean_rel_error_pct": 0.9853971202919922
+          },
+          "MKU_O4": {
+            "display_label": "Order 4",
+            "method_specific_valid_points": 133,
+            "common_domain_points": 133,
+            "max_abs_error": 0.045279273586516844,
+            "rms_abs_error": 0.013908617946061252,
+            "max_rel_error_pct": 1.5393034748986654,
+            "mean_rel_error_pct": 0.30824555612802057
+          }
+        }
+      }
+    }
+  }
+}

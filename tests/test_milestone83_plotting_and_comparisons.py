@@ -102,11 +102,10 @@ def _base_m83_config(**overrides) -> dict:
         "PLOT_SELECTION": {
             "energy": True,
             "error_vs_g": True,
-            "error_vs_order": False,
             "rod": True,
             "direct_comparisons": True,
         },
-        "ERROR_DOMAIN_MODE": "common",
+        "USE_TEX": True,
         "FIGURE_COUNT_WARNING_THRESHOLD": 20,
         "SAVE_PLOT_DATA": False,
         "OUTPUT_NAME": "m83_test",
@@ -332,11 +331,28 @@ class TestErrorScaleFormatAndSelection(unittest.TestCase):
             np.testing.assert_array_equal(ds.run_results["MKU_O4"].abs_errors_by_level[0], orig_err0)
 
     def test_11_12_13_plot_selection_figure_plan_warning_and_no_convergence_summary(self) -> None:
-        # Reject attempting to enable convergence_summary in PLOT_SELECTION
+        # Reject attempting to enable convergence_summary or error_vs_order in PLOT_SELECTION
         with self.assertRaises(ValueError):
             validate_and_resolve_config(
                 _base_m83_config(PLOT_SELECTION={"convergence_summary": True})
             )
+        with self.assertRaises(ValueError):
+            validate_and_resolve_config(
+                _base_m83_config(PLOT_SELECTION={"error_vs_order": True})
+            )
+
+        # Missing LaTeX executable with USE_TEX=True MUST raise RuntimeError (no silent fallback)
+        with tempfile.TemporaryDirectory() as tmp_tex:
+            ds_tex = _synthetic_dataset(
+                output_name="tex_check",
+                run_uid="u_tex",
+                config_fp="f_tex",
+                figures_dir=Path(tmp_tex) / "figs",
+            )
+            with patch("anharmonic_cut.benchmark.plotter.shutil.which", return_value=None):
+                with self.assertRaises(RuntimeError) as ctx_tex:
+                    BenchmarkPlotter().plot_all(ds_tex, update_manifest=False)
+                self.assertIn("latex", str(ctx_tex.exception).lower())
 
         with tempfile.TemporaryDirectory() as tmp:
             ds_a = _synthetic_dataset(
@@ -364,8 +380,7 @@ class TestErrorScaleFormatAndSelection(unittest.TestCase):
                     },
                     "plot_selection": {
                         "energy": True,
-                        "error_vs_g": False,
-                        "error_vs_order": True,
+                        "error_vs_g": True,
                         "rod": False,
                         "direct_comparisons": False,
                     },
@@ -376,24 +391,25 @@ class TestErrorScaleFormatAndSelection(unittest.TestCase):
             plan = plotter.plan_figures(combined)
             counts = plan.counts_by_category
             self.assertEqual(counts["energy"], 2)
-            self.assertEqual(counts["error_vs_g"], 0)
-            self.assertEqual(counts["error_vs_order"], 4)
+            self.assertEqual(counts["error_vs_g"], 2)
             self.assertEqual(counts["rod"], 0)
             self.assertEqual(counts["direct_comparisons"], 0)
-            self.assertEqual(plan.total_files, 6)
+            self.assertEqual(plan.total_files, 4)
             self.assertTrue(plan.exceeds_warning_threshold)
 
             plan_str = format_figure_plan(plan)
             self.assertIn("WARNING", plan_str)
             self.assertIn("total files", plan_str)
 
-            # Warns without refusing to generate
+            # Warns without refusing to generate; zero rel_error, common_domain, or convergence_summary
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 saved = plotter.plot_all(combined, update_manifest=False)
-            self.assertEqual(len(saved), 6)
+            self.assertEqual(len(saved), 4)
             self.assertTrue(any("FIGURE_COUNT_WARNING_THRESHOLD" in str(w.message) for w in caught))
             self.assertFalse(any("convergence_summary" in p.name for p in saved))
+            self.assertFalse(any("rel_error" in p.name for p in saved))
+            self.assertFalse(any("common_domain" in p.name for p in saved))
 
 
 class TestDirectComparisonsAndCompatibility(unittest.TestCase):
@@ -455,17 +471,21 @@ class TestDirectComparisonsAndCompatibility(unittest.TestCase):
             figs = BenchmarkPlotter().plot_all(res)
             fig_names = {p.name for p in figs}
             self.assertIn("E0_compare_three_way_custom.pdf", fig_names)
-            self.assertIn("E0_compare_three_way_custom_common_domain_abs_error.pdf", fig_names)
+            self.assertIn("E0_compare_three_way_custom_abs_error.pdf", fig_names)
+            self.assertFalse(any("rel_error" in n for n in fig_names))
+            self.assertFalse(any("common_domain" in n for n in fig_names))
             self.assertFalse(any("Unselected_Reduced_O2" in n for n in fig_names))
 
-            # Verify Wegner Degree(4) is unambiguously labeled and NEVER mislabeled as perturbative O4
+            # Verify accurate DeepCUT labels and Wegner Degree(4) NEVER mislabeled as Order 4
             meta = json.loads((fig_dir / FIGURE_METADATA_FILENAME).read_text(encoding="utf-8"))
+            self.assertEqual(meta["method"], "DeepCUT")
             e0_rec = next(f for f in meta["figures"] if f["filename"] == "E0_compare_three_way_custom.pdf")
             lbl_by_id = {r["run_id"]: r["legend_label"] for r in e0_rec["runs"]}
-            self.assertEqual(lbl_by_id["MKU_O4_full"], "MKU O4 Full")
-            self.assertEqual(lbl_by_id["MKU_O4_omax_qp1"], "MKU O4 Omax (qp=1)")
+            self.assertEqual(lbl_by_id["MKU_O4_full"], "MKU, Order 4 (Full-basis)")
+            self.assertEqual(lbl_by_id["MKU_O4_omax_qp1"], "MKU, Order 4 (O_max-pruned (qp=1))")
             self.assertIn("Degree(4)", lbl_by_id["Wegner_deg4"])
-            self.assertNotIn("O4", lbl_by_id["Wegner_deg4"])
+            self.assertNotIn("Order 4", lbl_by_id["Wegner_deg4"])
+            self.assertNotIn("Perturbative", json.dumps(meta))
 
     def test_08_direct_comparisons_all_uses_declared_groups_no_cartesian_product(self) -> None:
         raw = _base_m83_config(
@@ -589,24 +609,32 @@ class TestAnnotationsOldCacheIntegrityAndBrokenLines(unittest.TestCase):
             omax_info={"enabled": True, "max_order": 6, "target_qp": 1},
         )
         r = ds.run_results["Red_qp1_O6_omax"]
-        e_ann = build_energy_annotation(2.5, [r])
+        e_ann = build_energy_annotation(2.5, [r], latex=False)
         self.assertIn("2.5", e_ann)
         self.assertIn("Reduced(qp=1)", e_ann)
-        self.assertIn("Omax (qp=1)", e_ann)
+        self.assertIn("DeepCUT", e_ann)
+        self.assertIn("O_max-pruned (qp=1)", e_ann)
+        self.assertNotIn("Perturbative", e_ann)
 
-        err_ann = build_error_annotation(2.5, 1, [r], domain_scope="common", common_point_count=4)
+        err_ann = build_error_annotation(2.5, 1, [r], latex=False)
         self.assertIn("2.5", err_ann)
         self.assertIn("E_1", err_ann)
-        self.assertIn("Common domain", err_ann)
+        self.assertIn("DeepCUT", err_ann)
+        self.assertNotIn("Common domain", err_ann)
+        self.assertNotIn("Perturbative", err_ann)
 
-        rod_ann = build_rod_annotation(2.5, r)
+        rod_ann = build_rod_annotation(2.5, r, latex=False)
         self.assertIn("2.5", rod_ann)
         self.assertIn("Reduced(qp=1)", rod_ann)
-        self.assertIn("O6", rod_ann)
-        self.assertIn("Omax (qp=1)", rod_ann)
+        self.assertIn("DeepCUT", rod_ann)
+        self.assertIn("6", rod_ann)
+        self.assertIn("O_max-pruned (qp=1)", rod_ann)
+        self.assertNotIn("Perturbative", rod_ann)
+        self.assertNotIn("t_x", rod_ann)
+        self.assertNotIn("t_y", rod_ann)
 
-        lbl = format_method_legend_label(r, for_primary_sweep=False)
-        self.assertEqual(lbl, "Reduced(qp=1) O6 Omax (qp=1)")
+        lbl = format_method_legend_label(r, for_primary_sweep=False, latex=False)
+        self.assertEqual(lbl, "Reduced(qp=1), Order 6 (O_max-pruned (qp=1))")
 
     def test_15_16_17_old_cache_independent_of_active_config_integrity_and_no_recompute(self) -> None:
         raw = _base_m83_config(OMEGA=1.5, MIN_ORDER=2, MAX_ORDER=3, OUTPUT_NAME="old_omega_1p5")

@@ -1,11 +1,15 @@
 """Primary user configuration file for ``anharmonic_cut`` benchmark calculations.
 
+This configuration reproduces the final benchmark dataset stored in
+``results/final_results/`` (full-basis, order-truncated DeepCUT with the MKU
+generator at orders O2, O3, and O4, without target-based O_max pruning).
+
 Edit the settings below and run:
 
     python3 scripts/run_benchmark.py
 
 No edits to ``scripts/run_benchmark.py``, ``scripts/plot_benchmark.py``, or core library
-files are required to change perturbative orders, generators, truncation schemes,
+files are required to change DeepCUT orders, generators, truncation schemes,
 DeepCUT O_max pruning, or named comparison cases.
 """
 
@@ -16,17 +20,17 @@ OMEGA = 1.0
 
 G_MIN = 0.0
 G_MAX = 4.0
-G_STEP = 0.05
+G_STEP = 0.01
 
 ENERGY_LEVELS = (0, 1)
 
 # ---------------------------------------------------------------------------
-# 2. Perturbative Order Sweep (inclusive: MIN_ORDER .. MAX_ORDER)
+# 2. DeepCUT Order Sweep (inclusive: MIN_ORDER .. MAX_ORDER)
 # ---------------------------------------------------------------------------
-# Example: set MAX_ORDER = 6 to automatically build and run O2, O3, O4, O5, and O6.
+# Example: set MAX_ORDER = 6 to automatically build and run DeepCUT Order 2..6.
 RUN_PRIMARY = True
 MIN_ORDER = 2
-MAX_ORDER = 5
+MAX_ORDER = 4
 
 # ---------------------------------------------------------------------------
 # 3. Primary Generator Selection
@@ -43,24 +47,24 @@ MAX_ORDER = 5
 #   (a†)^k a^k (k <= target_qp) are preserved during backward symbolic ODE pruning.
 # Both must be >= max(ENERGY_LEVELS) when active (for ENERGY_LEVELS = (0, 1), >= 1).
 GENERATOR = {
-    "type": "Reduced",
-    "params": {"qp": 1},
+    "type": "MKU",
+    "params": {},
 }
 
 # ---------------------------------------------------------------------------
 # 4. Primary Truncation Scheme
 # ---------------------------------------------------------------------------
 # Supported types:
-#   {"type": "perturbative_order", "params": {}}          # uses MIN_ORDER..MAX_ORDER
+#   {"type": "deepcut_order", "params": {}}               # uses MIN_ORDER..MAX_ORDER (alias: "perturbative_order")
 #   {"type": "degree", "params": {"max_degree": 4}}
 #   {"type": "particle_number", "params": {"max_n": 3}}
 #   {"type": "composite", "params": {"schemes": [
-#       {"type": "perturbative_order"},
+#       {"type": "deepcut_order"},
 #       {"type": "bandwidth", "params": {"max_band": 4}},
 #   ]}}
 # Note: "none" and standalone "bandwidth" are non-finite-closing and rejected.
 TRUNCATION = {
-    "type": "perturbative_order",
+    "type": "deepcut_order",
     "params": {},
 }
 
@@ -75,9 +79,9 @@ TRUNCATION = {
 # Note: OMAX['target_qp'] selects the backward-pruning target sector (distinct from Reduced
 # generator's GENERATOR['params']['qp']); for ENERGY_LEVELS = (0, 1), target_qp >= 1 is required.
 OMAX = {
-    "mode": "omax_only",
+    "mode": "off",
     "target_qp": 1,
-    "orders": [4,5],
+    "orders": "all",
 }
 
 # ---------------------------------------------------------------------------
@@ -126,6 +130,7 @@ DIRECT_COMPARISONS = "all"
 # ---------------------------------------------------------------------------
 SYMMETRY = "Hermitian"            # "Hermitian" (default) or "Identity"
 ROD_CONVENTION = "rod_weighted"   # "rod_weighted" (default) or "rod_rep"
+COMPUTATIONAL_BACKEND = "python"  # "python" (default reference) or "numba" (optional accelerated backend)
 
 INTEGRATOR = {
     "type": "AdaptiveRKA",        # "AdaptiveRKA" (default) or "RK4"
@@ -156,7 +161,6 @@ ROD_COUPLINGS = {
     2: [1, 2, 3, 3.5, 3.6, 3.7, 3.8, 3.9, 3.95, 4],
     3: [1, 1.5, 1.7, 2, 2.5, 2.7, 3, 3.5, 3.7, 4],
     4: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5],
-    5: [1, 2, 3, 3.5, 3.6, 3.7, 3.8, 3.9, 3.95, 4],
 }
 DEFAULT_ROD_COUPLINGS = [0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
 CASE_ROD_COUPLINGS = {}
@@ -171,29 +175,28 @@ ENERGY_INSET = {
 # Convergence presentation policy for disconnected convergence regions:
 #   "all_independent"          -> retain all independently converged points, breaking lines across failures (default)
 #   "stop_after_first_failure" -> hide higher-g points after the first failure in ordinary plots (raw cache preserved)
-CONVERGENCE_POLICY = "all_independent"
+CONVERGENCE_POLICY = "stop_after_first_failure"
 
 # ---------------------------------------------------------------------------
-# 10. Plot-Only Visual Controls (Editable without Recomputing CUT or ED)
+# 10. Plot-Only Visual Controls (Editable without Recomputing DeepCUT or ED)
 # ---------------------------------------------------------------------------
-# Error plot y-axis scale: "linear" (default) or "log"
+# Real LaTeX typography (Times New Roman via mathptmx); raises clearly if latex is unavailable
+USE_TEX = True
+
+# Absolute error plot y-axis scale: "linear" (default) or "log"
 ERROR_Y_SCALE = "linear"
 
 # Single figure output format per run: "pdf" (default, journal vector) or "png"
-FIGURE_FORMAT = "png"
+FIGURE_FORMAT = "pdf"
 PNG_DPI = 300
 
 # Select which figure categories to generate
 PLOT_SELECTION = {
     "energy": True,
     "error_vs_g": True,
-    "error_vs_order": False,
     "rod": True,
     "direct_comparisons": True,
 }
-
-# Error plot domain scope: "common" (default, fair shared domain), "method_specific", or "both"
-ERROR_DOMAIN_MODE = "common"
 
 # Warn (without refusing) when planned figure count exceeds this threshold
 FIGURE_COUNT_WARNING_THRESHOLD = 20
@@ -201,8 +204,8 @@ FIGURE_COUNT_WARNING_THRESHOLD = 20
 # Maximum stored points per ROD trajectory in the compact binary cache (benchmark_results.npz)
 ROD_MAX_STORED_POINTS = 600
 
-# Optional human-readable CSV curve export (compact benchmark_results.npz is ALWAYS saved for plot_benchmark.py)
+# Optional readable CSV curve export (compact benchmark_results.npz is ALWAYS saved for plot_benchmark.py)
 SAVE_PLOT_DATA = False
 
 # Subdirectory name inside results/ and figures/
-OUTPUT_NAME = "new"
+OUTPUT_NAME = "final_results"

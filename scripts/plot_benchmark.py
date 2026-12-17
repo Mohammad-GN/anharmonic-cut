@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Plot-only entrypoint: regenerate journal-quality figures strictly from cached results.
+"""Plot-only entrypoint: regenerate publication-quality LaTeX figures strictly from cached results.
 
-This script NEVER builds symbolic flow equations, NEVER runs CUT ODE integration,
+This script NEVER builds symbolic flow equations, NEVER runs DeepCUT ODE integration,
 and NEVER invokes Exact Diagonalization. It reads compact numerical caches
 (``benchmark_results.npz`` and ``cache_metadata.json``) produced by
 ``scripts/run_benchmark.py`` and generates figures in ONE selected format (PDF or PNG).
@@ -32,7 +32,6 @@ from anharmonic_cut.benchmark.cache import (  # noqa: E402
 )
 from anharmonic_cut.benchmark.config import (  # noqa: E402
     SUPPORTED_CONVERGENCE_POLICIES,
-    SUPPORTED_ERROR_DOMAIN_MODES,
     SUPPORTED_ERROR_Y_SCALES,
     SUPPORTED_FIGURE_FORMATS,
     compute_config_fingerprint,
@@ -55,7 +54,8 @@ def regenerate_plots_from_cache(
     error_y_scale: str | None = None,
     figure_format: str | None = None,
     png_dpi: int | None = None,
-    error_domain_mode: str | None = None,
+    use_tex: bool | None = None,
+    plot_style: Mapping[str, object] | None = None,
     plot_selection: Mapping[str, bool] | None = None,
     warning_threshold: int | None = None,
     update_manifest: bool = True,
@@ -72,8 +72,9 @@ def regenerate_plots_from_cache(
         error_y_scale_override=error_y_scale,
         figure_format_override=figure_format,
         png_dpi_override=png_dpi,
+        use_tex_override=use_tex,
+        plot_style_override=plot_style,
         plot_selection_override=plot_selection,
-        error_domain_mode_override=error_domain_mode,
         figure_count_warning_threshold_override=warning_threshold,
     )
 
@@ -112,7 +113,8 @@ def regenerate_direct_comparison_from_caches(
     error_y_scale: str = "linear",
     figure_format: str = "pdf",
     png_dpi: int = 300,
-    error_domain_mode: str = "common",
+    use_tex: bool = True,
+    plot_style: Mapping[str, object] | None = None,
     convergence_policy: str = "all_independent",
     warning_threshold: int = 20,
 ) -> tuple[CachedBenchmarkData, list[Path]]:
@@ -146,7 +148,8 @@ def regenerate_direct_comparison_from_caches(
         error_y_scale=error_y_scale,
         figure_format=figure_format,
         png_dpi=png_dpi,
-        error_domain_mode=error_domain_mode,
+        use_tex=use_tex,
+        plot_style=plot_style,
         convergence_policy=convergence_policy,
         figure_count_warning_threshold=warning_threshold,
     )
@@ -158,8 +161,8 @@ def regenerate_direct_comparison_from_caches(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Regenerate journal-quality figures strictly from cached numerical results "
-            "(never recomputes symbolic equations, CUT flows, or ED)."
+            "Regenerate publication-quality LaTeX figures strictly from cached numerical results "
+            "(never recomputes symbolic equations, DeepCUT flows, or ED)."
         )
     )
     parser.add_argument(
@@ -196,13 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         "--error-y-scale",
         choices=list(SUPPORTED_ERROR_Y_SCALES),
         default=None,
-        help="Y-axis scaling for CUT-vs-ED error plots ('linear' or 'log').",
-    )
-    parser.add_argument(
-        "--error-domain-mode",
-        choices=list(SUPPORTED_ERROR_DOMAIN_MODES),
-        default=None,
-        help="Error plot domain selection ('common', 'method_specific', or 'both').",
+        help="Y-axis scaling for absolute error plots ('linear' or 'log').",
     )
     parser.add_argument(
         "--convergence-policy",
@@ -210,10 +207,24 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional plot-time override for convergence presentation policy.",
     )
+    tex_group = parser.add_mutually_exclusive_group()
+    tex_group.add_argument(
+        "--use-tex",
+        dest="use_tex",
+        action="store_true",
+        default=None,
+        help="Enable real LaTeX rendering (default).",
+    )
+    tex_group.add_argument(
+        "--no-tex",
+        dest="use_tex",
+        action="store_false",
+        help="Disable LaTeX rendering and use Matplotlib mathtext.",
+    )
     parser.add_argument(
         "--no-error-plots",
         action="store_true",
-        help="Skip generating CUT-vs-ED absolute and relative error figures.",
+        help="Skip generating absolute error figures.",
     )
     parser.add_argument(
         "--no-energy",
@@ -223,12 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-error-vs-g",
         action="store_true",
-        help="Skip error-vs-g figures.",
-    )
-    parser.add_argument(
-        "--error-vs-order",
-        action="store_true",
-        help="Enable optional error-vs-perturbative-order figures.",
+        help="Skip absolute error-vs-g figures.",
     )
     parser.add_argument(
         "--no-rod",
@@ -285,11 +291,11 @@ def main(argv: list[str] | None = None) -> int:
                 error_y_scale=args.error_y_scale or "linear",
                 figure_format=args.figure_format or "pdf",
                 png_dpi=args.png_dpi or 300,
-                error_domain_mode=args.error_domain_mode or "common",
+                use_tex=True if args.use_tex is None else args.use_tex,
                 convergence_policy=args.convergence_policy or "all_independent",
                 warning_threshold=args.warning_threshold or 20,
             )
-        except (FileNotFoundError, ValueError, TypeError) as exc:
+        except (FileNotFoundError, ValueError, TypeError, RuntimeError) as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
 
@@ -310,8 +316,6 @@ def main(argv: list[str] | None = None) -> int:
         plot_sel_override["energy"] = False
     if args.no_error_vs_g or args.no_error_plots:
         plot_sel_override["error_vs_g"] = False
-    if args.error_vs_order:
-        plot_sel_override["error_vs_order"] = True
     if args.no_rod:
         plot_sel_override["rod"] = False
     if args.no_direct_comparisons:
@@ -320,12 +324,12 @@ def main(argv: list[str] | None = None) -> int:
     err_scale_eff = args.error_y_scale
     fig_fmt_eff = args.figure_format
     png_dpi_eff = args.png_dpi
-    domain_mode_eff = args.error_domain_mode
+    use_tex_eff = args.use_tex
+    plot_style_eff = None
     conv_policy_eff = args.convergence_policy
     warn_thr_eff = args.warning_threshold
 
     if args.results_dir is not None:
-        # Plotting an explicit/older cache: NEVER inherit settings from benchmark_config.py
         results_dir = args.results_dir.resolve()
         config_for_check = args.config if args.config.exists() else None
     else:
@@ -336,15 +340,16 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         results_dir = PACKAGE_ROOT / "results" / output_name
         config_for_check = args.config
-        # Pick up plot-only presentation overrides from active config (never physical parameters!)
         if err_scale_eff is None and "ERROR_Y_SCALE" in raw_cfg:
             err_scale_eff = str(raw_cfg["ERROR_Y_SCALE"])
         if fig_fmt_eff is None and "FIGURE_FORMAT" in raw_cfg:
             fig_fmt_eff = str(raw_cfg["FIGURE_FORMAT"])
         if png_dpi_eff is None and "PNG_DPI" in raw_cfg:
             png_dpi_eff = int(raw_cfg["PNG_DPI"])
-        if domain_mode_eff is None and "ERROR_DOMAIN_MODE" in raw_cfg:
-            domain_mode_eff = str(raw_cfg["ERROR_DOMAIN_MODE"])
+        if use_tex_eff is None and "USE_TEX" in raw_cfg:
+            use_tex_eff = bool(raw_cfg["USE_TEX"])
+        if "PLOT_STYLE" in raw_cfg and isinstance(raw_cfg["PLOT_STYLE"], Mapping):
+            plot_style_eff = dict(raw_cfg["PLOT_STYLE"])
         if conv_policy_eff is None and "CONVERGENCE_POLICY" in raw_cfg:
             conv_policy_eff = str(raw_cfg["CONVERGENCE_POLICY"])
         if warn_thr_eff is None and "FIGURE_COUNT_WARNING_THRESHOLD" in raw_cfg:
@@ -355,7 +360,6 @@ def main(argv: list[str] | None = None) -> int:
             plot_sel_override = merged_sel
 
     try:
-        # Preview plan cleanly before rendering
         cached_preview = load_benchmark_cache(
             results_dir=results_dir,
             figures_dir=args.figures_dir,
@@ -364,8 +368,9 @@ def main(argv: list[str] | None = None) -> int:
             error_y_scale_override=err_scale_eff,
             figure_format_override=fig_fmt_eff,
             png_dpi_override=png_dpi_eff,
+            use_tex_override=use_tex_eff,
+            plot_style_override=plot_style_eff,
             plot_selection_override=plot_sel_override if plot_sel_override else None,
-            error_domain_mode_override=domain_mode_eff,
             figure_count_warning_threshold_override=warn_thr_eff,
         )
         plan = BenchmarkPlotter().plan_figures(cached_preview)
@@ -380,12 +385,13 @@ def main(argv: list[str] | None = None) -> int:
             error_y_scale=err_scale_eff,
             figure_format=fig_fmt_eff,
             png_dpi=png_dpi_eff,
-            error_domain_mode=domain_mode_eff,
+            use_tex=use_tex_eff,
+            plot_style=plot_style_eff,
             plot_selection=plot_sel_override if plot_sel_override else None,
             warning_threshold=warn_thr_eff,
             update_manifest=(args.figures_dir is None),
         )
-    except (FileNotFoundError, ValueError, TypeError) as exc:
+    except (FileNotFoundError, ValueError, TypeError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
@@ -393,9 +399,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Loaded cached benchmark '{cached.output_name}' (run_uid={cached.run_uid})")
     print(f"  Cache created     : {cached.created_utc}")
     print(f"  Config fingerprint: {cached.config_fingerprint[:16]}...")
-    print(f"  Figure format     : {cached.figure_format.upper()}" + (f" (dpi={cached.png_dpi})" if cached.figure_format == "png" else ""))
-    print(f"  Error y-scale     : {cached.error_y_scale}")
-    print(f"  Error domain mode : {cached.error_domain_mode}")
+    print(
+        f"  Figure format     : {cached.figure_format.upper()}"
+        + (f" (dpi={cached.png_dpi})" if cached.figure_format == "png" else "")
+    )
+    print(f"  LaTeX rendering   : {'enabled' if cached.use_tex else 'disabled'}")
+    print(f"  Error y-scale     : {cached.error_y_scale} (absolute error only)")
     print(f"  Convergence policy: {cached.convergence_policy}")
     print(f"  Cached runs       : {', '.join(cached.run_results.keys())}")
     if mismatch_notice:

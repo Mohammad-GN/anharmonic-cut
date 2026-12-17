@@ -1,0 +1,339 @@
+{
+  "output_name": "My_work",
+  "method": "DeepCUT",
+  "source_run_uid": "My_work_20261216T073505_ed62a3ea",
+  "source_config_fingerprint": "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa",
+  "figure_format": "pdf",
+  "png_dpi": null,
+  "use_tex": true,
+  "error_y_scale": "linear",
+  "convergence_policy": "stop_after_first_failure",
+  "plot_selection": {
+    "energy": true,
+    "error_vs_g": true,
+    "rod": true,
+    "direct_comparisons": true
+  },
+  "planned_counts_by_category": {
+    "energy": 2,
+    "error_vs_g": 2,
+    "rod": 3,
+    "direct_comparisons": 0
+  },
+  "generated_file_count": 7,
+  "figures": [
+    {
+      "filename": "E0_vs_g.pdf",
+      "category": "energy",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 401
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O4",
+          "legend_label": "Order 4",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=4)",
+          "deepcut_order": 4,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O3",
+          "legend_label": "Order 3",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=3)",
+          "deepcut_order": 3,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O2",
+          "legend_label": "Order 2",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=2)",
+          "deepcut_order": 2,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 0
+    },
+    {
+      "filename": "E0_abs_error_vs_g.pdf",
+      "category": "error_vs_g",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 401
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O4",
+          "legend_label": "Order 4",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=4)",
+          "deepcut_order": 4,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O3",
+          "legend_label": "Order 3",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=3)",
+          "deepcut_order": 3,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O2",
+          "legend_label": "Order 2",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=2)",
+          "deepcut_order": 2,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 0,
+      "error_kind": "abs",
+      "error_y_scale": "linear"
+    },
+    {
+      "filename": "E1_vs_g.pdf",
+      "category": "energy",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 401
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O4",
+          "legend_label": "Order 4",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=4)",
+          "deepcut_order": 4,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O3",
+          "legend_label": "Order 3",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=3)",
+          "deepcut_order": 3,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O2",
+          "legend_label": "Order 2",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=2)",
+          "deepcut_order": 2,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 1
+    },
+    {
+      "filename": "E1_abs_error_vs_g.pdf",
+      "category": "error_vs_g",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 401
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O4",
+          "legend_label": "Order 4",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=4)",
+          "deepcut_order": 4,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O3",
+          "legend_label": "Order 3",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=3)",
+          "deepcut_order": 3,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        },
+        {
+          "run_id": "MKU_O2",
+          "legend_label": "Order 2",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=2)",
+          "deepcut_order": 2,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ],
+      "energy_level": 1,
+      "error_kind": "abs",
+      "error_y_scale": "linear"
+    },
+    {
+      "filename": "ROD_MKU_O2_vs_ell.pdf",
+      "category": "rod",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O2",
+          "legend_label": "MKU, Order 2 (Full-basis)",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=2)",
+          "deepcut_order": 2,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "filename": "ROD_MKU_O3_vs_ell.pdf",
+      "category": "rod",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O3",
+          "legend_label": "MKU, Order 3 (Full-basis)",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=3)",
+          "deepcut_order": 3,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "filename": "ROD_MKU_O4_vs_ell.pdf",
+      "category": "rod",
+      "method": "DeepCUT",
+      "figure_format": "pdf",
+      "omega": 1.0,
+      "source_run_uids": [
+        "My_work_20261216T073505_ed62a3ea"
+      ],
+      "source_config_fingerprints": [
+        "ed62a3ea8d713204a7027f4a6cf770ef21baedb42b0a7550b1de201236cf08fa"
+      ],
+      "coupling_grid": {
+        "g_min": 0.0,
+        "g_max": 4.0,
+        "num_points": 10
+      },
+      "runs": [
+        {
+          "run_id": "MKU_O4",
+          "legend_label": "MKU, Order 4 (Full-basis)",
+          "generator": "MKU",
+          "truncation": "DeepCUTOrder(order=4)",
+          "deepcut_order": 4,
+          "variant": "Full-basis DeepCUT",
+          "omax": {
+            "enabled": false
+          }
+        }
+      ]
+    }
+  ]
+}

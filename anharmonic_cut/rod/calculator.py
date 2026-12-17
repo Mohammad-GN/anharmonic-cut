@@ -91,6 +91,8 @@ class RODCalculator:
             [float(system.basis[i].orbit_weight) for i in gen_idx], dtype=np.float64
         )
         self._gen_sqrt_weights = np.sqrt(self._gen_weights)
+        # Preallocated work buffer for allocation-free compute_monitor()
+        self._mon_buf = np.empty(self._gen_indices.shape[0], dtype=np.float64)
 
         # Group active indices by minimal perturbative order O_min
         order_groups: dict[int, list[int]] = {}
@@ -120,12 +122,27 @@ class RODCalculator:
             w_mat = np.zeros((num_eta, len(ab_pairs)), dtype=np.float64)
             for t in system.generator_terms:
                 w_mat[t.p, pair_to_col[(t.a, t.b)]] += float(t.coeff)
-            self._w_mat = w_mat
+            self._w_mat = np.ascontiguousarray(w_mat, dtype=np.float64)
+            self._eta_buf = np.empty(num_eta, dtype=np.float64)
+            self._w_prod_buf = np.empty(len(ab_pairs), dtype=np.float64)
+            self._w_tmp_buf = np.empty(len(ab_pairs), dtype=np.float64)
+            # Sparse generator terms for optional Numba Wegner generator-norm monitoring
+            self._w_sparse_p = np.array([t.p for t in system.generator_terms], dtype=np.int64)
+            self._w_sparse_a = np.array([t.a for t in system.generator_terms], dtype=np.int64)
+            self._w_sparse_b = np.array([t.b for t in system.generator_terms], dtype=np.int64)
+            self._w_sparse_c = np.array([float(t.coeff) for t in system.generator_terms], dtype=np.float64)
         else:
             self._eta_weights = np.empty(0, dtype=np.float64)
             self._w_a = np.empty(0, dtype=np.int64)
             self._w_b = np.empty(0, dtype=np.int64)
             self._w_mat = np.empty((0, 0), dtype=np.float64)
+            self._eta_buf = np.empty(0, dtype=np.float64)
+            self._w_prod_buf = np.empty(0, dtype=np.float64)
+            self._w_tmp_buf = np.empty(0, dtype=np.float64)
+            self._w_sparse_p = np.empty(0, dtype=np.int64)
+            self._w_sparse_a = np.empty(0, dtype=np.int64)
+            self._w_sparse_b = np.empty(0, dtype=np.int64)
+            self._w_sparse_c = np.empty(0, dtype=np.float64)
 
     @property
     def system(self) -> BaseFlowEquationSystem:
@@ -162,18 +179,18 @@ class RODCalculator:
             if self._gen_indices.size == 0:
                 return 0.0
             vals = y[self._gen_indices]
-            return float(math.sqrt(float(np.dot(self._gen_weights, vals * vals))))
+            return math.sqrt(float(self._gen_weights @ (vals * vals)))
         if convention is RODConvention.REPRESENTATIVE:
             if self._gen_indices.size == 0:
                 return 0.0
             vals = y[self._gen_indices]
-            return float(math.sqrt(float(np.dot(vals, vals))))
+            return math.sqrt(float(vals @ vals))
         if convention is RODConvention.GENERATOR_NORM:
             if self._is_wegner:
-                if self._eta_weights.size == 0:
+                if self._eta_weights.size == 0 or self._w_mat.shape[1] == 0:
                     return 0.0
-                eta = self.evaluate_wegner_eta(y)
-                return float(math.sqrt(float(np.dot(self._eta_weights, eta * eta))))
+                eta = self._w_mat @ (y[self._w_a] * y[self._w_b])
+                return math.sqrt(float(self._eta_weights @ (eta * eta)))
             return self.compute_monitor(y, RODConvention.WEIGHTED)
         raise ValueError(f"Unknown RODConvention: {convention!r}")
 

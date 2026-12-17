@@ -28,21 +28,24 @@ from anharmonic_cut.integrator import (
     FlowConfig,
     NumericalIntegrator,
     RK4Integrator,
+    SUPPORTED_COMPUTATIONAL_BACKENDS,
+    validate_computational_backend,
 )
 from anharmonic_cut.rod import RODConvention
 from anharmonic_cut.truncations import (
     BandWidthTruncation,
     CompositeTruncation,
+    DeepCUTOrderTruncation,
     DegreeTruncation,
     NoTruncation,
     ParticleNumberTruncation,
-    PerturbativeOrderTruncation,
     TruncationScheme,
 )
 
 SUPPORTED_GENERATORS = ("MKU", "Reduced", "Wegner")
 SUPPORTED_TRUNCATIONS = (
-    "perturbative_order",
+    "deepcut_order",
+    "perturbative_order",  # backward-compatible alias for deepcut_order
     "degree",
     "particle_number",
     "bandwidth",
@@ -53,22 +56,18 @@ SUPPORTED_OMAX_MODES = ("off", "omax_only", "compare")
 SUPPORTED_CONVERGENCE_POLICIES = ("all_independent", "stop_after_first_failure")
 SUPPORTED_ERROR_Y_SCALES = ("linear", "log")
 SUPPORTED_FIGURE_FORMATS = ("pdf", "png")
-SUPPORTED_ERROR_DOMAIN_MODES = ("common", "method_specific", "both")
 SUPPORTED_PLOT_CATEGORIES = (
     "energy",
     "error_vs_g",
-    "error_vs_order",
     "rod",
     "direct_comparisons",
 )
 DEFAULT_PLOT_SELECTION: dict[str, bool] = {
     "energy": True,
     "error_vs_g": True,
-    "error_vs_order": False,
     "rod": True,
     "direct_comparisons": True,
 }
-DEFAULT_ERROR_VS_ORDER_COUPLINGS: tuple[float, ...] = (0.25, 0.5, 1.0)
 
 GENERATOR_STABILITY: dict[str, str] = {
     "MKU": "stable",
@@ -77,6 +76,7 @@ GENERATOR_STABILITY: dict[str, str] = {
 }
 
 TRUNCATION_STABILITY: dict[str, str] = {
+    "deepcut_order": "stable",
     "perturbative_order": "stable",
     "degree": "experimental",
     "particle_number": "experimental",
@@ -191,7 +191,7 @@ def build_generator(spec: Mapping[str, Any]) -> tuple[Generator, str, dict[str, 
 
 def _spec_contains_perturbative(spec: Mapping[str, Any]) -> bool:
     t = str(spec.get("type", "")).strip().lower()
-    if t == "perturbative_order":
+    if t in ("deepcut_order", "perturbative_order", "order"):
         return True
     if t == "composite":
         schemes = spec.get("params", {}).get("schemes", spec.get("schemes", ()))
@@ -201,7 +201,7 @@ def _spec_contains_perturbative(spec: Mapping[str, Any]) -> bool:
 
 def _extract_perturbative_order_from_spec(spec: Mapping[str, Any]) -> int | None:
     t = str(spec.get("type", "")).strip().lower()
-    if t == "perturbative_order":
+    if t in ("deepcut_order", "perturbative_order", "order"):
         params = spec.get("params") or {}
         if "order" in spec:
             return spec["order"]
@@ -249,21 +249,21 @@ def build_truncation(
     if not isinstance(params, Mapping):
         raise TypeError(f"Truncation 'params' must be a dict/mapping, got {type(params).__name__}.")
 
-    if t_type == "perturbative_order":
+    if t_type in ("deepcut_order", "perturbative_order", "order"):
         unknown = set(params.keys()) - {"max_order", "order"}
         if unknown:
             raise ValueError(
-                f"perturbative_order truncation received unknown params {sorted(unknown)}."
+                f"deepcut_order truncation received unknown params {sorted(unknown)}."
             )
         ord_val = override_order
         if ord_val is None:
             ord_val = spec.get("order", spec.get("max_order", params.get("max_order", params.get("order"))))
         if ord_val is None or isinstance(ord_val, bool) or not isinstance(ord_val, int) or ord_val < 0:
             raise ValueError(
-                f"perturbative_order truncation requires a non-negative integer order, got {ord_val!r}."
+                f"deepcut_order truncation requires a non-negative integer order, got {ord_val!r}."
             )
-        scheme: TruncationScheme = PerturbativeOrderTruncation(max_order=ord_val)
-        return scheme, "perturbative_order", {"max_order": ord_val}, ord_val
+        scheme: TruncationScheme = DeepCUTOrderTruncation(max_order=ord_val)
+        return scheme, "deepcut_order", {"max_order": ord_val}, ord_val
 
     if t_type == "degree":
         unknown = set(params.keys()) - {"max_degree"}
@@ -359,13 +359,16 @@ def build_truncation(
     )
 
 
-def build_integrator(spec: Mapping[str, Any]) -> NumericalIntegrator:
-    """Construct a validated NumericalIntegrator from configuration."""
+def build_integrator(
+    spec: Mapping[str, Any], *, backend: str = "python"
+) -> NumericalIntegrator:
+    """Construct a validated NumericalIntegrator from configuration and backend."""
+    norm_backend = validate_computational_backend(backend)
     raw_type = str(spec.get("type", "AdaptiveRKA")).strip()
     if raw_type == "AdaptiveRKA":
-        return AdaptiveRKAIntegrator()
+        return AdaptiveRKAIntegrator(backend=norm_backend)
     if raw_type == "RK4":
-        return RK4Integrator()
+        return RK4Integrator(backend=norm_backend)
     raise ValueError(
         f"Unknown integrator type {raw_type!r}. Supported types: ['AdaptiveRKA', 'RK4']."
     )
@@ -449,6 +452,7 @@ class ResolvedBenchmarkConfig:
     rod_convention: RODConvention
     integrator: NumericalIntegrator
     integrator_type: str
+    computational_backend: str
     energy_flow_config: FlowConfig
     rod_flow_config: FlowConfig
     spectrum_residual_rod_tol: float
@@ -462,10 +466,10 @@ class ResolvedBenchmarkConfig:
     error_y_scale: str
     figure_format: str
     png_dpi: int
+    use_tex: bool
+    plot_style: dict[str, Any]
     plot_selection: dict[str, bool]
-    error_domain_mode: str
     figure_count_warning_threshold: int
-    error_vs_order_couplings: tuple[float, ...]
     direct_comparisons_mode: str
     direct_comparisons: tuple[DirectComparisonSpec, ...]
     rod_max_stored_points: int
@@ -513,20 +517,6 @@ def validate_png_dpi(value: Any) -> int:
     return int(value)
 
 
-def validate_error_domain_mode(value: Any) -> str:
-    """Validate and normalize ERROR_DOMAIN_MODE ('common', 'method_specific', or 'both')."""
-    if not isinstance(value, str):
-        raise ValueError(
-            f"ERROR_DOMAIN_MODE must be a string in {list(SUPPORTED_ERROR_DOMAIN_MODES)}, got {value!r}."
-        )
-    norm = value.strip().lower()
-    if norm not in SUPPORTED_ERROR_DOMAIN_MODES:
-        raise ValueError(
-            f"Invalid ERROR_DOMAIN_MODE {value!r}. Supported values: {list(SUPPORTED_ERROR_DOMAIN_MODES)}."
-        )
-    return norm
-
-
 def validate_plot_selection(
     raw_selection: Any,
     *,
@@ -537,7 +527,6 @@ def validate_plot_selection(
     if raw_selection is None:
         if legacy_generate_error_plots is False:
             selection["error_vs_g"] = False
-            selection["error_vs_order"] = False
         return selection
     if not isinstance(raw_selection, Mapping):
         raise TypeError(f"PLOT_SELECTION must be a dict/mapping, got {type(raw_selection).__name__}.")
@@ -546,6 +535,11 @@ def validate_plot_selection(
             raise ValueError(
                 "PLOT_SELECTION key 'convergence_summary' is not supported: convergence_summary "
                 "figures have been permanently removed from the plotting pipeline."
+            )
+        if key == "error_vs_order":
+            raise ValueError(
+                "PLOT_SELECTION key 'error_vs_order' has been removed: only absolute error vs. g "
+                "figures are generated."
             )
         if key not in SUPPORTED_PLOT_CATEGORIES:
             raise ValueError(
@@ -857,10 +851,13 @@ def validate_and_resolve_config(raw: Mapping[str, Any]) -> ResolvedBenchmarkConf
     symmetry = build_symmetry(raw.get("SYMMETRY", "Hermitian"))
     rod_convention = build_rod_convention(raw.get("ROD_CONVENTION", "rod_weighted"))
 
+    computational_backend = validate_computational_backend(
+        raw.get("COMPUTATIONAL_BACKEND", "python")
+    )
     integ_spec = raw.get("INTEGRATOR", {})
     if not isinstance(integ_spec, Mapping):
         raise TypeError("INTEGRATOR must be a dict/mapping.")
-    integrator = build_integrator(integ_spec)
+    integrator = build_integrator(integ_spec, backend=computational_backend)
     integrator_type = str(integ_spec.get("type", "AdaptiveRKA")).strip()
 
     l_start = float(integ_spec.get("l_start", 0.0))
@@ -955,29 +952,28 @@ def validate_and_resolve_config(raw: Mapping[str, Any]) -> ResolvedBenchmarkConf
     )
     figure_format = validate_figure_format(raw.get("FIGURE_FORMAT", "pdf"))
     png_dpi = validate_png_dpi(raw.get("PNG_DPI", 300))
+    use_tex_raw = raw.get("USE_TEX", True)
+    if not isinstance(use_tex_raw, bool):
+        raise ValueError(f"USE_TEX must be a bool, got {use_tex_raw!r}.")
+    use_tex = bool(use_tex_raw)
+    plot_style_raw = raw.get("PLOT_STYLE", {})
+    if plot_style_raw is None:
+        plot_style_raw = {}
+    if not isinstance(plot_style_raw, Mapping):
+        raise TypeError(f"PLOT_STYLE must be a dict/mapping, got {type(plot_style_raw).__name__}.")
+    plot_style = dict(plot_style_raw)
+
     plot_selection = validate_plot_selection(
         raw.get("PLOT_SELECTION", None),
         legacy_generate_error_plots=legacy_gen_err,
     )
-    generate_error_plots = bool(plot_selection["error_vs_g"] or plot_selection["error_vs_order"])
-    error_domain_mode = validate_error_domain_mode(raw.get("ERROR_DOMAIN_MODE", "common"))
+    generate_error_plots = bool(plot_selection["error_vs_g"])
 
     fig_warn_threshold = raw.get("FIGURE_COUNT_WARNING_THRESHOLD", 20)
     if isinstance(fig_warn_threshold, bool) or not isinstance(fig_warn_threshold, int) or fig_warn_threshold < 1:
         raise ValueError(
             f"FIGURE_COUNT_WARNING_THRESHOLD must be an integer >= 1, got {fig_warn_threshold!r}."
         )
-
-    evo_raw = raw.get("ERROR_VS_ORDER_COUPLINGS", DEFAULT_ERROR_VS_ORDER_COUPLINGS)
-    if not isinstance(evo_raw, Sequence) or isinstance(evo_raw, (str, bytes)) or not evo_raw:
-        raise ValueError("ERROR_VS_ORDER_COUPLINGS must be a non-empty sequence of positive floats.")
-    error_vs_order_couplings_list: list[float] = []
-    for val in evo_raw:
-        fval = float(val)
-        if not math.isfinite(fval) or fval <= 0.0:
-            raise ValueError(f"ERROR_VS_ORDER_COUPLINGS entries must be finite and > 0, got {val!r}.")
-        error_vs_order_couplings_list.append(fval)
-    error_vs_order_couplings = tuple(error_vs_order_couplings_list)
 
     direct_cmp_mode, direct_cmp_entries = _parse_direct_comparisons_raw(
         raw.get("DIRECT_COMPARISONS", "all")
@@ -1579,14 +1575,15 @@ def validate_and_resolve_config(raw: Mapping[str, Any]) -> ResolvedBenchmarkConf
             "error_y_scale": error_y_scale,
             "figure_format": figure_format,
             "png_dpi": png_dpi,
+            "use_tex": use_tex,
+            "plot_style": plot_style,
             "plot_selection": dict(plot_selection),
-            "error_domain_mode": error_domain_mode,
             "figure_count_warning_threshold": fig_warn_threshold,
-            "error_vs_order_couplings": list(error_vs_order_couplings),
         },
         "rod_max_stored_points": rod_max_stored_points,
         "integrator": {
             "type": integrator_type,
+            "computational_backend": computational_backend,
             "l_start": l_start,
             "l_max": l_max,
             "step_size": step_size,
@@ -1650,6 +1647,7 @@ def validate_and_resolve_config(raw: Mapping[str, Any]) -> ResolvedBenchmarkConf
         rod_convention=rod_convention,
         integrator=integrator,
         integrator_type=integrator_type,
+        computational_backend=computational_backend,
         energy_flow_config=energy_flow_cfg,
         rod_flow_config=rod_flow_cfg,
         spectrum_residual_rod_tol=spec_res_tol,
@@ -1663,10 +1661,10 @@ def validate_and_resolve_config(raw: Mapping[str, Any]) -> ResolvedBenchmarkConf
         error_y_scale=error_y_scale,
         figure_format=figure_format,
         png_dpi=png_dpi,
+        use_tex=use_tex,
+        plot_style=plot_style,
         plot_selection=plot_selection,
-        error_domain_mode=error_domain_mode,
         figure_count_warning_threshold=fig_warn_threshold,
-        error_vs_order_couplings=error_vs_order_couplings,
         direct_comparisons_mode=direct_cmp_mode,
         direct_comparisons=tuple(resolved_direct_comparisons),
         rod_max_stored_points=rod_max_stored_points,

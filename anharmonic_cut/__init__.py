@@ -61,6 +61,7 @@ from anharmonic_cut.spectrum import (
 from anharmonic_cut.truncations import (
     BandWidthTruncation,
     CompositeTruncation,
+    DeepCUTOrderTruncation,
     DeepCUTOmaxPruner,
     DegreeTruncation,
     NoTruncation,
@@ -85,6 +86,7 @@ __all__ = [
     "CommutatorEngine",
     "CompiledFlowRHS",
     "CompositeTruncation",
+    "DeepCUTOrderTruncation",
     "DeepCUTOmaxPruner",
     "DegreeTruncation",
     "EDConvergenceResult",

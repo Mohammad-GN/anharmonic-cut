@@ -24,23 +24,19 @@ VALIDATION_SUMMARY_FILENAME = "validation_summary.json"
 
 _CACHE_ERROR_Y_SCALES = ("linear", "log")
 _CACHE_FIGURE_FORMATS = ("pdf", "png")
-_CACHE_ERROR_DOMAIN_MODES = ("common", "method_specific", "both")
 _CACHE_CONVERGENCE_POLICIES = ("all_independent", "stop_after_first_failure")
 _CACHE_PLOT_CATEGORIES = (
     "energy",
     "error_vs_g",
-    "error_vs_order",
     "rod",
     "direct_comparisons",
 )
 _CACHE_DEFAULT_PLOT_SELECTION: dict[str, bool] = {
     "energy": True,
     "error_vs_g": True,
-    "error_vs_order": False,
     "rod": True,
     "direct_comparisons": True,
 }
-_CACHE_DEFAULT_ERROR_VS_ORDER_COUPLINGS: tuple[float, ...] = (0.25, 0.5, 1.0)
 
 POINT_STATUS_CONVERGED = "converged"
 POINT_STATUS_DIVERGED = "diverged"
@@ -234,12 +230,12 @@ class CachedBenchmarkData:
     error_y_scale: str = "linear"
     figure_format: str = "pdf"
     png_dpi: int = 300
+    use_tex: bool = True
+    plot_style: dict[str, Any] = field(default_factory=dict)
     plot_selection: dict[str, bool] = field(
         default_factory=lambda: dict(_CACHE_DEFAULT_PLOT_SELECTION)
     )
-    error_domain_mode: str = "common"
     figure_count_warning_threshold: int = 20
-    error_vs_order_couplings: tuple[float, ...] = _CACHE_DEFAULT_ERROR_VS_ORDER_COUPLINGS
     direct_comparisons: tuple[CachedDirectComparison, ...] = ()
 
 
@@ -932,10 +928,10 @@ def save_benchmark_cache(
             "error_y_scale": data.error_y_scale,
             "figure_format": data.figure_format,
             "png_dpi": data.png_dpi,
+            "use_tex": data.use_tex,
+            "plot_style": dict(data.plot_style),
             "plot_selection": dict(data.plot_selection),
-            "error_domain_mode": data.error_domain_mode,
             "figure_count_warning_threshold": data.figure_count_warning_threshold,
-            "error_vs_order_couplings": list(data.error_vs_order_couplings),
         },
         "direct_comparisons": [
             {"name": dc.name, "members": list(dc.members)} for dc in data.direct_comparisons
@@ -969,20 +965,29 @@ def _normalize_cache_plot_selection(
     raw_sel: Any,
     *,
     legacy_generate_error_plots: bool | None = None,
+    allow_legacy_keys: bool = False,
 ) -> dict[str, bool]:
     sel = dict(_CACHE_DEFAULT_PLOT_SELECTION)
     if raw_sel is None:
         if legacy_generate_error_plots is False:
             sel["error_vs_g"] = False
-            sel["error_vs_order"] = False
         return sel
     if not isinstance(raw_sel, Mapping):
         raise TypeError(f"plot_selection must be a dict/mapping, got {type(raw_sel).__name__}.")
     for k, v in raw_sel.items():
         if k == "convergence_summary":
+            if allow_legacy_keys:
+                continue
             raise ValueError(
                 "plot_selection key 'convergence_summary' is not supported: convergence_summary "
                 "figures have been permanently removed."
+            )
+        if k == "error_vs_order":
+            if allow_legacy_keys:
+                continue
+            raise ValueError(
+                "plot_selection key 'error_vs_order' has been removed: only absolute error vs. g "
+                "figures are generated."
             )
         if k not in _CACHE_PLOT_CATEGORIES:
             raise ValueError(
@@ -1003,8 +1008,9 @@ def load_benchmark_cache(
     error_y_scale_override: str | None = None,
     figure_format_override: str | None = None,
     png_dpi_override: int | None = None,
+    use_tex_override: bool | None = None,
+    plot_style_override: Mapping[str, Any] | None = None,
     plot_selection_override: Mapping[str, bool] | None = None,
-    error_domain_mode_override: str | None = None,
     figure_count_warning_threshold_override: int | None = None,
     direct_comparisons_override: Sequence[CachedDirectComparison] | None = None,
 ) -> CachedBenchmarkData:
@@ -1190,13 +1196,14 @@ def load_benchmark_cache(
         raise ValueError(f"PNG_DPI must be an integer >= 72, got {png_dpi_raw!r}.")
     png_dpi = int(png_dpi_raw)
 
-    error_domain_mode = _validate_cache_plot_choice(
-        error_domain_mode_override
-        if error_domain_mode_override is not None
-        else plot_cfg.get("error_domain_mode", "common"),
-        _CACHE_ERROR_DOMAIN_MODES,
-        "ERROR_DOMAIN_MODE",
+    use_tex = (
+        bool(use_tex_override)
+        if use_tex_override is not None
+        else bool(plot_cfg.get("use_tex", True))
     )
+    plot_style: dict[str, Any] = dict(plot_cfg.get("plot_style", {}) or {})
+    if plot_style_override is not None:
+        plot_style.update(dict(plot_style_override))
 
     warn_thr_raw = (
         figure_count_warning_threshold_override
@@ -1217,20 +1224,17 @@ def load_benchmark_cache(
     base_sel = _normalize_cache_plot_selection(
         plot_cfg.get("plot_selection", None),
         legacy_generate_error_plots=legacy_gen_err,
+        allow_legacy_keys=True,
     )
     if generate_error_plots_override is False:
         base_sel["error_vs_g"] = False
-        base_sel["error_vs_order"] = False
     elif generate_error_plots_override is True:
         base_sel["error_vs_g"] = True
     if plot_selection_override is not None:
         override_norm = _normalize_cache_plot_selection(plot_selection_override)
         for k in plot_selection_override:
             base_sel[k] = override_norm[k]
-    gen_err = bool(base_sel["error_vs_g"] or base_sel["error_vs_order"])
-
-    evo_raw = plot_cfg.get("error_vs_order_couplings", _CACHE_DEFAULT_ERROR_VS_ORDER_COUPLINGS)
-    error_vs_order_couplings = tuple(float(x) for x in evo_raw)
+    gen_err = bool(base_sel["error_vs_g"])
 
     if direct_comparisons_override is not None:
         direct_comparisons = tuple(direct_comparisons_override)
@@ -1274,10 +1278,10 @@ def load_benchmark_cache(
         error_y_scale=error_y_scale,
         figure_format=figure_format,
         png_dpi=png_dpi,
+        use_tex=use_tex,
+        plot_style=plot_style,
         plot_selection=base_sel,
-        error_domain_mode=error_domain_mode,
         figure_count_warning_threshold=warn_thr,
-        error_vs_order_couplings=error_vs_order_couplings,
         direct_comparisons=direct_comparisons,
         ed_reference=ed_data,
         run_results=runs_dict,
@@ -1417,7 +1421,8 @@ def build_direct_comparison_dataset(
     error_y_scale: str = "linear",
     figure_format: str = "pdf",
     png_dpi: int = 300,
-    error_domain_mode: str = "common",
+    use_tex: bool = True,
+    plot_style: Mapping[str, Any] | None = None,
     convergence_policy: str = "all_independent",
     plot_selection: Mapping[str, bool] | None = None,
     figure_count_warning_threshold: int = 20,
@@ -1444,9 +1449,6 @@ def build_direct_comparison_dataset(
 
     norm_scale = _validate_cache_plot_choice(error_y_scale, _CACHE_ERROR_Y_SCALES, "ERROR_Y_SCALE")
     norm_fmt = _validate_cache_plot_choice(figure_format, _CACHE_FIGURE_FORMATS, "FIGURE_FORMAT")
-    norm_dom = _validate_cache_plot_choice(
-        error_domain_mode, _CACHE_ERROR_DOMAIN_MODES, "ERROR_DOMAIN_MODE"
-    )
     norm_pol = _validate_cache_plot_choice(
         convergence_policy, _CACHE_CONVERGENCE_POLICIES, "CONVERGENCE_POLICY"
     )
@@ -1588,7 +1590,6 @@ def build_direct_comparison_dataset(
     default_cmp_selection = {
         "energy": False,
         "error_vs_g": False,
-        "error_vs_order": False,
         "rod": False,
         "direct_comparisons": True,
     }
@@ -1621,8 +1622,9 @@ def build_direct_comparison_dataset(
         error_y_scale=norm_scale,
         figure_format=norm_fmt,
         png_dpi=png_dpi,
+        use_tex=bool(use_tex),
+        plot_style=dict(plot_style) if plot_style is not None else {},
         plot_selection=sel,
-        error_domain_mode=norm_dom,
         figure_count_warning_threshold=figure_count_warning_threshold,
         direct_comparisons=(CachedDirectComparison(name=clean_name, members=tuple(member_ids)),),
         ed_reference=shared_ed,

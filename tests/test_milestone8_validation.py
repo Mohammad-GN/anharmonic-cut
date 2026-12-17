@@ -585,16 +585,16 @@ class TestErrorAnalysisCacheAndPlotSeparation(unittest.TestCase):
             for stem in (
                 "E0_vs_g",
                 "E1_vs_g",
-                "E0_common_domain_abs_error_vs_g",
-                "E1_common_domain_abs_error_vs_g",
-                "E0_common_domain_rel_error_vs_g",
-                "E1_common_domain_rel_error_vs_g",
+                "E0_abs_error_vs_g",
+                "E1_abs_error_vs_g",
                 "ROD_MKU_O2_vs_ell",
                 "ROD_MKU_O3_vs_ell",
             ):
                 self.assertIn(f"{stem}.pdf", fig_names)
                 self.assertNotIn(f"{stem}.png", fig_names)
             self.assertFalse(any("convergence_summary" in n for n in fig_names))
+            self.assertFalse(any("rel_error" in n for n in fig_names))
+            self.assertFalse(any("common_domain" in n for n in fig_names))
 
             # Test 18b: Config mismatch notice when user edits config without re-running
             alt_cfg = Path(tmp) / "edited_cfg.py"
@@ -860,8 +860,10 @@ class TestMilestone81RunIntegrityAndCommonDomain(unittest.TestCase):
                 check=True,
             )
             self.assertIn("plot-only", proc.stdout)
-            self.assertTrue((fig_dir / "E0_common_domain_abs_error_vs_g.pdf").exists())
-            self.assertFalse((fig_dir / "E0_common_domain_abs_error_vs_g.png").exists())
+            self.assertTrue((fig_dir / "E0_abs_error_vs_g.pdf").exists())
+            self.assertFalse((fig_dir / "E0_abs_error_vs_g.png").exists())
+            self.assertFalse((fig_dir / "E0_rel_error_vs_g.pdf").exists())
+            self.assertFalse((fig_dir / "E0_common_domain_abs_error_vs_g.pdf").exists())
             self.assertFalse((fig_dir / "convergence_summary.pdf").exists())
             self.assertFalse((fig_dir / "convergence_summary.png").exists())
 
@@ -1000,13 +1002,13 @@ class TestMilestone81RunIntegrityAndCommonDomain(unittest.TestCase):
             figs = BenchmarkPlotter().plot_all(cdata)
             names = {p.name for p in figs}
             for stem in (
-                "E0_common_domain_abs_error_vs_g",
-                "E0_common_domain_rel_error_vs_g",
-                "E1_common_domain_abs_error_vs_g",
-                "E1_common_domain_rel_error_vs_g",
+                "E0_abs_error_vs_g",
+                "E1_abs_error_vs_g",
             ):
                 self.assertIn(f"{stem}.pdf", names)
                 self.assertNotIn(f"{stem}.png", names)
+            self.assertFalse(any("rel_error" in n for n in names))
+            self.assertFalse(any("common_domain" in n for n in names))
 
 
 if __name__ == "__main__":

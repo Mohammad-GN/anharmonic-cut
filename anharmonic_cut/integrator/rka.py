@@ -28,13 +28,16 @@ from anharmonic_cut.integrator.base import (
     NumericalIntegrator,
     _TrajectoryRecorder,
 )
-from anharmonic_cut.integrator.rhs import CompiledFlowRHS
+from anharmonic_cut.integrator.rhs import get_compiled_rhs
 from anharmonic_cut.integrator.rk4 import rk4_step
 from anharmonic_cut.rod.calculator import RODCalculator
 
 
 class AdaptiveRKAIntegrator(NumericalIntegrator):
     """Adaptive step-doubling fourth-order Runge-Kutta (RKA) integrator."""
+
+    def __init__(self, backend: str = "python") -> None:
+        super().__init__(backend=backend)
 
     @property
     def name(self) -> str:
@@ -49,26 +52,56 @@ class AdaptiveRKAIntegrator(NumericalIntegrator):
     ) -> FlowResult:
         cfg = config if config is not None else FlowConfig()
         rod_calc = rod_calculator if rod_calculator is not None else RODCalculator(system)
-        rhs = CompiledFlowRHS(system)
-
+        rhs = get_compiled_rhs(system)
         y = self._validate_y0(system, y0)
+
+        if self._backend == "numba":
+            from anharmonic_cut.integrator.numba_kernels import run_numba_rka
+
+            return run_numba_rka(
+                system=system,
+                rhs=rhs,
+                rod_calc=rod_calc,
+                y0=y,
+                cfg=cfg,
+                integrator_name=self.name,
+            )
+        n = y.shape[0]
         ell = float(cfg.l_start)
         tau = float(cfg.step_size)
-        if cfg.max_step_size is not None:
-            tau = min(tau, cfg.max_step_size)
+        max_step = cfg.max_step_size
+        if max_step is not None:
+            tau = min(tau, max_step)
 
         accepted_steps = 0
         rejected_steps = 0
         status = FlowStatus.MAX_ELL_REACHED
         recorder = _TrajectoryRecorder(rod_calc, cfg)
-        ell_eps = 1e-15 * max(1.0, abs(cfg.l_max))
+        l_max = cfg.l_max
+        ell_limit = l_max - 1e-15 * max(1.0, abs(l_max))
+        clamp_final = cfg.clamp_final_step
+        max_attempts = cfg.max_step_attempts
+        min_step = cfg.min_step_size
+        safe1 = cfg.safety_factor
+        safe2 = cfg.max_step_scale
+        half_rtol = 0.5 * cfg.rtol
+        atol = cfg.atol
+        div_limit = cfg.div_limit
+        rod_tol = cfg.rod_tol
+        min_ell = cfg.min_ell
+        conv = cfg.rod_convention
+        rec_hist = cfg.record_history
+        rec_stride = cfg.record_stride
+        isfinite = np.isfinite
+        np_abs = np.abs
+        compute_mon = rod_calc.compute_monitor
 
         with np.errstate(over="ignore", invalid="ignore"):
-            if cfg.record_history:
+            if rec_hist:
                 recorder.record(0, ell, y)
 
-            mon_rod = rod_calc.compute_monitor(y, cfg.rod_convention)
-            if (not np.all(np.isfinite(y))) or (not math.isfinite(mon_rod)) or mon_rod > cfg.div_limit:
+            mon_rod = compute_mon(y, conv)
+            if (not isfinite(y).all()) or (not math.isfinite(mon_rod)) or mon_rod > div_limit:
                 status = FlowStatus.DIVERGED
                 return recorder.build_result(
                     system=system,
@@ -79,7 +112,7 @@ class AdaptiveRKAIntegrator(NumericalIntegrator):
                     final_ell=ell,
                     final_y=y,
                 )
-            if ell >= cfg.min_ell and mon_rod < cfg.rod_tol:
+            if ell >= min_ell and mon_rod < rod_tol:
                 status = FlowStatus.CONVERGED
                 return recorder.build_result(
                     system=system,
@@ -91,9 +124,9 @@ class AdaptiveRKAIntegrator(NumericalIntegrator):
                     final_y=y,
                 )
 
-            while ell < cfg.l_max - ell_eps:
-                if cfg.clamp_final_step and ell + tau > cfg.l_max:
-                    tau_try = cfg.l_max - ell
+            while ell < ell_limit:
+                if clamp_final and ell + tau > l_max:
+                    tau_try = l_max - ell
                     clamped = True
                 else:
                     tau_try = tau
@@ -102,51 +135,54 @@ class AdaptiveRKAIntegrator(NumericalIntegrator):
                 step_accepted = False
                 step_failed = False
 
-                for _ in range(cfg.max_step_attempts):
-                    # Two half-steps of size tau_try / 2
-                    y_mid = rk4_step(rhs, y, 0.5 * tau_try)
-                    x_small = rk4_step(rhs, y_mid, 0.5 * tau_try)
-                    # One full step of size tau_try
+                for _ in range(max_attempts):
+                    half_tau = 0.5 * tau_try
+                    y_mid = rk4_step(rhs, y, half_tau)
+                    x_small = rk4_step(rhs, y_mid, half_tau)
                     x_big = rk4_step(rhs, y, tau_try)
 
-                    if not (np.all(np.isfinite(x_small)) and np.all(np.isfinite(x_big))):
+                    if not (isfinite(x_small).all() and isfinite(x_big).all()):
                         rejected_steps += 1
-                        tau_try = tau_try / cfg.max_step_scale
+                        tau_try = tau_try / safe2
                         tau = tau_try
                         clamped = False
-                        if tau_try < cfg.min_step_size:
+                        if tau_try < min_step:
                             step_failed = True
                             break
                         continue
 
-                    scale = cfg.rtol * 0.5 * (np.abs(x_small) + np.abs(x_big))
-                    diff = np.abs(x_small - x_big)
-                    error_ratio = float(np.max(diff / (scale + cfg.atol))) if diff.size > 0 else 0.0
+                    if n > 0:
+                        scale = half_rtol * (np_abs(x_small) + np_abs(x_big))
+                        error_ratio = float((np_abs(x_small - x_big) / (scale + atol)).max())
+                    else:
+                        error_ratio = 0.0
 
                     if not math.isfinite(error_ratio):
                         rejected_steps += 1
-                        tau_try = tau_try / cfg.max_step_scale
+                        tau_try = tau_try / safe2
                         tau = tau_try
                         clamped = False
-                        if tau_try < cfg.min_step_size:
+                        if tau_try < min_step:
                             step_failed = True
                             break
                         continue
 
                     if error_ratio == 0.0:
-                        tau_new = tau_try * cfg.max_step_scale
+                        tau_new = tau_try * safe2
                     else:
-                        tau_new = cfg.safety_factor * tau_try * (error_ratio ** (-0.20))
-                        tau_new = min(
-                            max(tau_new, tau_try / cfg.max_step_scale),
-                            tau_try * cfg.max_step_scale,
-                        )
-                    if cfg.max_step_size is not None:
-                        tau_new = min(tau_new, cfg.max_step_size)
+                        tau_new = safe1 * tau_try * (error_ratio ** (-0.20))
+                        lo = tau_try / safe2
+                        hi = tau_try * safe2
+                        if tau_new < lo:
+                            tau_new = lo
+                        elif tau_new > hi:
+                            tau_new = hi
+                    if max_step is not None and tau_new > max_step:
+                        tau_new = max_step
 
                     if error_ratio < 1.0:
                         y = x_small
-                        ell = cfg.l_max if clamped else (ell + tau_try)
+                        ell = l_max if clamped else (ell + tau_try)
                         if not clamped:
                             tau = tau_new
                         accepted_steps += 1
@@ -157,7 +193,7 @@ class AdaptiveRKAIntegrator(NumericalIntegrator):
                     tau_try = tau_new
                     tau = tau_new
                     clamped = False
-                    if tau_try < cfg.min_step_size:
+                    if tau_try < min_step:
                         step_failed = True
                         break
 
@@ -165,19 +201,19 @@ class AdaptiveRKAIntegrator(NumericalIntegrator):
                     status = FlowStatus.STEP_FAILED
                     break
 
-                mon_rod = rod_calc.compute_monitor(y, cfg.rod_convention)
+                mon_rod = compute_mon(y, conv)
                 if (
-                    (not np.all(np.isfinite(y)))
+                    (not isfinite(y).all())
                     or (not math.isfinite(mon_rod))
-                    or mon_rod > cfg.div_limit
+                    or mon_rod > div_limit
                 ):
                     status = FlowStatus.DIVERGED
                     break
 
-                if cfg.record_history and (accepted_steps % cfg.record_stride == 0):
+                if rec_hist and (accepted_steps % rec_stride == 0):
                     recorder.record(accepted_steps, ell, y)
 
-                if ell >= cfg.min_ell and mon_rod < cfg.rod_tol:
+                if ell >= min_ell and mon_rod < rod_tol:
                     status = FlowStatus.CONVERGED
                     break
 

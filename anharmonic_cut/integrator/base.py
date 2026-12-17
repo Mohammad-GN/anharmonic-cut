@@ -14,6 +14,24 @@ from anharmonic_cut.flow.system import BaseFlowEquationSystem
 from anharmonic_cut.model.oscillator import RealParam
 from anharmonic_cut.rod.calculator import RODCalculator, RODConvention, RODSnapshot
 
+SUPPORTED_COMPUTATIONAL_BACKENDS: tuple[str, ...] = ("python", "numba")
+
+
+def validate_computational_backend(backend: str) -> str:
+    """Validate and normalize COMPUTATIONAL_BACKEND ('python' or 'numba')."""
+    if not isinstance(backend, str):
+        raise ValueError(
+            f"COMPUTATIONAL_BACKEND must be a string in {list(SUPPORTED_COMPUTATIONAL_BACKENDS)}, "
+            f"got {backend!r}."
+        )
+    norm = backend.strip().lower()
+    if norm not in SUPPORTED_COMPUTATIONAL_BACKENDS:
+        raise ValueError(
+            f"Unknown COMPUTATIONAL_BACKEND {backend!r}. "
+            f"Supported backends: {list(SUPPORTED_COMPUTATIONAL_BACKENDS)}."
+        )
+    return norm
+
 
 class FlowStatus(Enum):
     """Termination status of a numerical CUT flow integration."""
@@ -263,6 +281,19 @@ class _TrajectoryRecorder:
 
 class NumericalIntegrator(ABC):
     """Abstract base class for CUT ODE integrators (generator-agnostic)."""
+
+    def __init__(self, backend: str = "python") -> None:
+        self._backend = validate_computational_backend(backend)
+        if self._backend == "numba":
+            # Lazy import only when explicitly requested; raises clear ImportError if missing
+            from anharmonic_cut.integrator.numba_kernels import require_numba
+
+            require_numba()
+
+    @property
+    def backend(self) -> str:
+        """Selected computational backend ('python' or 'numba')."""
+        return self._backend
 
     @property
     @abstractmethod
